@@ -16,6 +16,7 @@ const RED = '#ff3b3b'
 const CYAN = '#3dd8ff'
 const ORANGE = '#ff5a1f'
 const BLACK = '#000000'
+const MINT = '#3dffc2'
 
 /**
  * 標準プリセット。適用すると検出も含めて設定全体を置き換える。
@@ -123,6 +124,43 @@ export const PRESETS: Preset[] = [
     lines: { rule: 'none' },
     marker: { shape: 'none' },
     label: { enabled: false },
+  }),
+  preset('constellation', 'Constellation', {
+    detect: { maxCount: 60, maxOverlap: 0.5 },
+    background: { dim: 0.6, mono: true },
+    effect: { mono: false },
+    fill: { mode: 'none' },
+    stroke: { enabled: false },
+    lines: { rule: 'delaunay', ends: 'center', color: WHITE, width: 0.5, opacity: 0.6 },
+    marker: { shape: 'dot', size: 6, color: WHITE },
+    label: { template: '{id:02}', size: 9, color: WHITE, background: false, overlap: 'hide' },
+  }),
+  preset('network', 'Network', {
+    detect: { maxOverlap: 0.3 },
+    background: { dim: 0.45, mono: true },
+    fill: { mode: 'solid', color: CYAN, opacity: 0.1 },
+    stroke: { color: CYAN, width: 1 },
+    lines: { rule: 'mst', ends: 'edge', gap: 4, shape: 'curve', curvature: 0.2, color: CYAN, width: 1, opacity: 0.8 },
+    marker: { shape: 'none' },
+    label: { template: 'N{id:02}', size: 10, color: BLACK, backgroundColor: CYAN, overlap: 'move' },
+  }),
+  preset('radar', 'Radar', {
+    detect: { maxCount: 30, maxOverlap: 0.3 },
+    background: { dim: 0.5, mono: true },
+    effect: { tint: 0.2, tintColor: MINT },
+    stroke: { style: 'corners', color: MINT, width: 1.5 },
+    lines: { rule: 'radius', radius: 150, ends: 'edge', gap: 3, dashed: true, color: MINT, width: 1, opacity: 0.8 },
+    marker: { shape: 'circle', size: 10, color: MINT },
+    label: { template: '{lum:03}', position: 'bottom-left', size: 10, color: MINT, background: false, overlap: 'hide' },
+  }),
+  preset('clean', 'Clean', {
+    detect: { maxCount: 12, maxOverlap: 0 },
+    background: { dim: 0.15 },
+    fill: { mode: 'none' },
+    stroke: { color: WHITE, width: 1 },
+    lines: { rule: 'none' },
+    marker: { shape: 'none' },
+    label: { template: '{id:02}', size: 11, color: BLACK, backgroundColor: WHITE, overlap: 'hide' },
   }),
 ]
 

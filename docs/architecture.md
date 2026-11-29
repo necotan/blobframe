@@ -86,6 +86,7 @@ image (ImageBitmap; image.ts shrinks it if the device cannot draw it on a canvas
 1. Add an entry to `PRESETS` in `src/lib/presets.ts` with only the keys that differ from `DEFAULT_SETTINGS`.
 2. Keep every value on the slider's step and inside its range in `ControlPane.tsx`, and write colors as lowercase `#rrggbb`. The panel writes back rounded values, and a preset that changes when applied shows as Custom.
 3. When a new settings key is added, check whether existing presets should set it.
+4. Do not set `detect.margin`. It is in source pixels, so the same value cuts a much wider share of a small image than of a large one.
 
 Presets inherit every key they do not set from `DEFAULT_SETTINGS`, so changing a default changes those presets too. When changing `DEFAULT_SETTINGS`, compare the values of all presets before and after, and set the old value explicitly in each preset whose look would change.
 
