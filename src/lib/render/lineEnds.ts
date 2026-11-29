@@ -15,22 +15,6 @@ export function trimLine(seg: Segment, control: Point | null, edge: boolean, gap
   return cut(curve, seg.fromBox && insideTest(seg.from, seg.fromBox, edge, gap), insideTest(seg.to, seg.toBox, edge, gap))
 }
 
-/** curve の両端から、それぞれ直線距離で from、to(px) だけ手前で止めた線を返す。何も残らないときは null */
-export function shorten(curve: Curve, from: number, to: number): Curve | null {
-  return cut(curve, from > 0 ? within(curve.start, from) : null, to > 0 ? within(curve.end, to) : null)
-}
-
-/** curve の端での、線の外へ向かう単位ベクトル */
-export function outward(curve: Curve, side: 'start' | 'end'): Point {
-  const [p, q, other] = side === 'start' ? [curve.start, curve.control, curve.end] : [curve.end, curve.control, curve.start]
-  // 制御点が端点と重なると接線が決まらないので、両端を結ぶ向きを使う
-  const from = q && (q.x !== p.x || q.y !== p.y) ? q : other
-  const dx = p.x - from.x
-  const dy = p.y - from.y
-  const len = Math.hypot(dx, dy) || 1
-  return { x: dx / len, y: dy / len }
-}
-
 function cut(curve: Curve, insideStart: Inside | null, insideEnd: Inside | null): Curve | null {
   const t0 = insideStart ? boundary(curve, insideStart, 0, 1) : 0
   const t1 = insideEnd ? boundary(curve, insideEnd, 1, 0) : 1
