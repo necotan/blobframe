@@ -7,8 +7,7 @@ export type Point = { x: number; y: number }
 export type Segment = { from: Point; to: Point; fromBox: BlobRegion | null; toBox: BlobRegion }
 
 /**
- * 描く線を返す。from -> to が矢印の向きになる。
- * `chain` は regions[0] を起点にするので、検出結果の並び(面積の大きい順)のまま渡すこと。
+ * 描く線を返す。`chain` は regions[0] を起点にするので、検出結果の並び(面積の大きい順)のまま渡すこと。
  */
 export function connectionSegments(
   regions: BlobRegion[],
@@ -166,9 +165,7 @@ function delaunay(regions: BlobRegion[]): [BlobRegion, BlobRegion][] {
       seen.add(key)
       // ずらす前に一直線に並んでいた点どうしは、間の点を飛ばす細い三角形の辺でもつながる。線が重なるだけなので描かない
       if (unique.some((r) => r !== unique[v] && r !== unique[w] && onSegment(r, unique[v]!, unique[w]!, jitter * 10))) continue
-      // 向きのない線なので、矢印が大きい箱から小さい箱へ向くよう、面積順に振った id でそろえる
-      const [p, q] = [unique[v]!, unique[w]!]
-      pairs.push(p.id < q.id ? [p, q] : [q, p])
+      pairs.push([unique[v]!, unique[w]!])
     }
   }
   return pairs
