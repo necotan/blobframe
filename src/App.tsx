@@ -13,6 +13,8 @@ const STORAGE_KEY = 'blobframe:settings'
 const EXPORT_STORAGE_KEY = 'blobframe:export'
 // スライダーを動かしている間に検出が詰まらないよう、止まってから走らせる
 const DETECT_DEBOUNCE_MS = 80
+// プレビューで画素ごとのエフェクトを処理する長辺の上限。画面に出る大きさなら足り、40MP の写真でもスライダーの操作に付いてこられる
+const PREVIEW_EFFECT_SIZE = 2048
 
 function loadSettings(): Settings {
   try {
@@ -62,6 +64,7 @@ export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const detectorRef = useRef<ReturnType<typeof createDetector> | null>(null)
   const loadIdRef = useRef(0)
+  const previewReducedRef = useRef(false)
 
   useEffect(() => {
     let active = true
@@ -106,7 +109,7 @@ export default function App() {
     }
     const ctx = canvas.getContext('2d')
     // iOS は canvas のメモリ上限を超えると null を返す。例外にすると React が画面全体を外して真っ白になる
-    if (ctx) render(ctx, image, regions, settings)
+    if (ctx) previewReducedRef.current = render(ctx, image, regions, settings, { effectSize: PREVIEW_EFFECT_SIZE })
     // fontReady は描画には使わないが、フォント読み込み後にラベルを描き直すために依存に入れる
   }, [image, regions, settings, fontReady])
 
@@ -160,7 +163,13 @@ export default function App() {
       ctx.scale(target.width / image.width, target.height / image.height)
       render(ctx, image, regions, settings)
     }
-    const blob = await new Promise<Blob | null>((resolve) => target.toBlob(resolve, `image/${format}`, quality))
+    // プレビューは画素ごとのエフェクトを縮めて処理しているので、元の解像度で描き直してから書き出す。
+    // 書き出し用の canvas を別に作るとメモリが倍になるので、表示中の canvas に描き、toBlob が中身を写したあとでプレビューに戻す
+    const ctx = target === canvas && previewReducedRef.current ? canvas.getContext('2d') : null
+    if (ctx) render(ctx, image, regions, settings)
+    const pending = new Promise<Blob | null>((resolve) => target.toBlob(resolve, `image/${format}`, quality))
+    if (ctx) render(ctx, image, regions, settings, { effectSize: PREVIEW_EFFECT_SIZE })
+    const blob = await pending
     // iOS は canvas のメモリをすぐには返さず上限に数えたままにするので、書き出し用に作った分は大きさを0にして手放す
     if (target !== canvas) target.width = target.height = 0
     if (blob) downloadBlob(blob, `blobframe-${timestamp()}.${extensionOf(blob)}`)

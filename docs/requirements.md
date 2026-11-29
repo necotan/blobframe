@@ -38,7 +38,7 @@ What blobframe does and what is planned. How the code is organized is in `docs/a
   - `minSize` also stops splitting, so detailed areas are not lost as boxes too small to keep.
 - Shared detection parameters: blur, processing resolution, min and max box size, max count, max overlap (drop smaller boxes that overlap a larger one by more than this share), padding, edge margin (no boxes within this distance of the image edges).
 - Background: dim, monochrome.
-- In-box effects, applied in this order and combinable: zoom, blur or mosaic (mosaic wins when both are set; mosaic cells align to one grid over the whole image), monochrome, tint (keeps brightness, replaces hue and saturation), invert.
+- In-box effects, applied in this order and combinable: zoom, blur or mosaic (mosaic wins when both are set; mosaic cells align to one grid over the whole image), posterize, threshold, thermal color map, RGB shift, monochrome, tint (keeps brightness, replaces hue and saturation), invert.
 - Fill: none, solid, mesh (spacing and line width).
 - Stroke: on or off, solid, dashed, or corners only.
 - Lines: none, chain (greedy nearest path from the largest region), nearest k, minimum spanning tree, Delaunay triangulation, all pairs within a radius, snapline (from the bottom, center, or top of the image to each region); straight or curved (curvature); dashed; color, width, opacity; ends at the box center or cut at the box edge, with a gap.
@@ -56,7 +56,7 @@ What blobframe does and what is planned. How the code is organized is in `docs/a
 
 - Detection methods: adaptive threshold, color range (HSV), edges and contours (Sobel, Canny), scale-space blobs (LoG, DoG), feature-point clusters (FAST), seeded random weighted by brightness.
 - Detection options: aspect ratio limit, sort order (area, brightness, position).
-- In-box effects: threshold, edge, posterize, thermal color map, RGB shift; stacking several; a random effect per box.
+- In-box effects: edge; a random effect per box.
 - Fill: hatching, dots, scanlines; blend mode.
 - Lines: random; elbow and arc shapes.
 - Marker: crosshair.

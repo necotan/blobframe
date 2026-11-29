@@ -4,17 +4,34 @@ import { monoFontFamily } from '../fonts'
 import { connectionSegments, type Point } from './connections'
 import { trimLine, type Curve } from './lineEnds'
 import { formatLabel } from './label'
+import { applyPixelEffects, hasPixelEffects } from './pixelEffects'
 
 type Source = CanvasImageSource & { width: number; height: number }
+
+export type RenderOptions = {
+  /**
+   * 画素ごとの箱のエフェクト(posterize など)を処理する解像度の上限。画像の長辺の px。
+   * プレビューは縮めて表示するので、指定して処理を軽くする。書き出しでは指定しない
+   */
+  effectSize?: number
+}
 
 /**
  * source に検出結果を重ねて ctx に描く。ctx の canvas は source と同じサイズにしておくこと。
  * 線幅や文字サイズの設定値は「長辺1000pxの画像での px」として扱い、画像サイズに比例させる。
+ * 画素ごとのエフェクトを effectSize に合わせて縮めて処理したときは true を返す。そのときの絵は書き出しに使わず、描き直すこと。
  */
-export function render(ctx: CanvasRenderingContext2D, source: Source, regions: BlobRegion[], s: Settings) {
+export function render(
+  ctx: CanvasRenderingContext2D,
+  source: Source,
+  regions: BlobRegion[],
+  s: Settings,
+  options: RenderOptions = {},
+): boolean {
   const W = source.width
   const H = source.height
   const u = Math.max(W, H) / 1000
+  const effectScale = options.effectSize ? Math.min(1, options.effectSize / Math.max(W, H)) : 1
 
   ctx.save()
   ctx.clearRect(0, 0, W, H)
@@ -27,13 +44,14 @@ export function render(ctx: CanvasRenderingContext2D, source: Source, regions: B
   }
 
   const backgroundChanged = s.background.mono || s.background.dim > 0
-  for (const r of regions) drawEffects(ctx, source, r, s, u, backgroundChanged)
+  for (const r of regions) drawEffects(ctx, source, r, s, u, backgroundChanged, effectScale)
   for (const r of regions) drawFill(ctx, r, s.fill, u)
   drawConnections(ctx, regions, s.lines, u, W, H)
   if (s.stroke.enabled) for (const r of regions) drawStroke(ctx, r, s.stroke, u)
   for (const r of regions) drawMarker(ctx, r, s.marker, u)
   if (s.label.enabled) drawLabels(ctx, regions, s.label, u, W, H)
   ctx.restore()
+  return effectScale < 1 && regions.length > 0 && hasPixelEffects(s.effect)
 }
 
 function clipRect(ctx: CanvasRenderingContext2D, r: BlobRegion) {
@@ -71,8 +89,23 @@ function invert(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, 
   ctx.restore()
 }
 
-// モザイクとぼかしで縮小した画像を置く作業用の canvas。箱ごとに要素を作らないよう使い回す
+// モザイクとぼかしで縮小した画像や、画素ごとに処理する箱の画像を置く作業用の canvas。箱ごとに要素を作らないよう使い回す
 let scratch: HTMLCanvasElement | null = null
+
+// 大きさを毎回合わせる。前の箱の画素が残ると、ぼかしの補間で端に混ざる
+function scratchContext(w: number, h: number): CanvasRenderingContext2D | null {
+  scratch ??= document.createElement('canvas')
+  scratch.width = w
+  scratch.height = h
+  // 画素を読み戻すので CPU 側に置かせる。属性は最初の getContext で決まるので、どの経路でも同じ指定で取る
+  return scratch.getContext('2d', { willReadFrequently: true })
+}
+
+function processPixels(sctx: CanvasRenderingContext2D, w: number, h: number, e: Settings['effect'], shift: number) {
+  const img = sctx.getImageData(0, 0, w, h)
+  applyPixelEffects(img, e, shift)
+  sctx.putImageData(img, 0, 0)
+}
 
 function drawEffects(
   ctx: CanvasRenderingContext2D,
@@ -81,10 +114,12 @@ function drawEffects(
   s: Settings,
   u: number,
   backgroundChanged: boolean,
+  effectScale: number,
 ) {
   const { zoom, mono, invert: inv, blur, mosaic, tint, tintColor } = s.effect
   const cell = (mosaic > 0 ? mosaic : blur) * u
-  if (!backgroundChanged && zoom <= 1 && cell <= 0 && !mono && tint <= 0 && !inv) return
+  const pixel = hasPixelEffects(s.effect)
+  if (!backgroundChanged && zoom <= 1 && cell <= 0 && !pixel && !mono && tint <= 0 && !inv) return
   ctx.save()
   clipRect(ctx, r)
   // 背景を暗く/モノクロにした分も、箱の中は元画像から描き直す
@@ -100,22 +135,32 @@ function drawEffects(
     const y0 = Math.floor(r.y / cell) * cell
     const w = Math.max(1, Math.ceil((r.x + r.w - x0) / cell))
     const h = Math.max(1, Math.ceil((r.y + r.h - y0) / cell))
-    // 大きさを毎回合わせる。前の箱の画素が残ると、ぼかしの補間で端に混ざる
-    scratch ??= document.createElement('canvas')
-    scratch.width = w
-    scratch.height = h
-    const sctx = scratch.getContext('2d')
-    // iOS で canvas のメモリ上限を超えると null になる。例外で描画全体を止めないよう、ぼかしとモザイクだけ諦める
+    const sctx = scratchContext(w, h)
+    // iOS で canvas のメモリ上限を超えると null になる。例外で描画全体を止めないよう、ぼかしとモザイク(と画素の処理)だけ諦める
     if (sctx) {
       sctx.imageSmoothingQuality = 'high'
       // 格子にそろえて広げた範囲に対応する元画像の範囲。ズーム中は箱の中心を基準に 1/zoom に縮める
       sctx.drawImage(source, sx + (x0 - r.x) / z, sy + (y0 - r.y) / z, (w * cell) / z, (h * cell) / z, 0, 0, w, h)
+      // 縮めた画像に掛けるので、画素が少なく速い。1画素が cell 分なので、RGB shift もマス単位でずれる
+      if (pixel) processPixels(sctx, w, h, s.effect, (s.effect.rgbShift * u) / cell)
       ctx.imageSmoothingEnabled = mosaic <= 0
       ctx.imageSmoothingQuality = 'high'
-      ctx.drawImage(scratch, x0, y0, w * cell, h * cell)
+      ctx.drawImage(sctx.canvas, x0, y0, w * cell, h * cell)
     }
-  } else if (zoom > 1 || backgroundChanged) {
-    ctx.drawImage(source, sx, sy, sw, sh, r.x, r.y, r.w, r.h)
+  } else {
+    // 入れ子の箱では、外側の箱で処理済みの画素に重ねがけしないよう、元画像から描き直して処理する
+    // 画素ごとの処理は大きな画像だと箱1つで数百 ms かかる。effectScale で縮めた画像に掛けてから引き伸ばす
+    const sctx = pixel ? scratchContext(Math.max(1, Math.ceil(r.w * effectScale)), Math.max(1, Math.ceil(r.h * effectScale))) : null
+    if (sctx) {
+      const { width: w, height: h } = sctx.canvas
+      sctx.imageSmoothingQuality = 'high'
+      sctx.drawImage(source, sx, sy, sw, sh, 0, 0, w, h)
+      processPixels(sctx, w, h, s.effect, (s.effect.rgbShift * u * w) / r.w)
+      ctx.imageSmoothingQuality = 'high'
+      ctx.drawImage(sctx.canvas, r.x, r.y, r.w, r.h)
+    } else if (zoom > 1 || backgroundChanged) {
+      ctx.drawImage(source, sx, sy, sw, sh, r.x, r.y, r.w, r.h)
+    }
   }
   if (mono) desaturate(ctx, r.x, r.y, r.w, r.h)
   if (tint > 0) colorize(ctx, r.x, r.y, r.w, r.h, tintColor, tint)

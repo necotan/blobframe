@@ -38,6 +38,14 @@ export type Settings = {
     blur: number
     /** モザイクの1マスの大きさ(u)。0 でオフ。blur と両方あるときはモザイクになる */
     mosaic: number
+    /** 色の段階数 2-16。各チャンネルをこの段階に丸める。2 未満でオフ */
+    posterize: number
+    /** 明るさがこの値(0-255)以上なら白、未満なら黒にする。0 でオフ */
+    threshold: number
+    /** 明るさをサーモグラフィ風の色に置き換える強さ 0-1。0 でオフ */
+    thermal: number
+    /** 赤を右へ、青を左へずらす距離(u)。0 でオフ */
+    rgbShift: number
     /** tintColor で色を付ける強さ 0-1。明るさは残して色味だけ置き換える。0 でオフ */
     tint: number
     tintColor: string
@@ -123,6 +131,10 @@ export const DEFAULT_SETTINGS: Settings = {
     zoom: 1,
     blur: 0,
     mosaic: 0,
+    posterize: 0,
+    threshold: 0,
+    thermal: 0,
+    rgbShift: 0,
     tint: 0,
     tintColor: '#ff3b3b',
   },

@@ -135,11 +135,15 @@ export function ControlPane(props: Props) {
     bg.addBinding(params.background, 'dim', { min: 0, max: 1, step: 0.05 })
     bg.addBinding(params.background, 'mono')
 
-    // 描く順(ズーム、ぼかしかモザイク、モノクロ、色付け、反転)に並べる
+    // 描く順(ズーム、ぼかしかモザイク、ポスタライズ、2値化、サーモ、色ずれ、モノクロ、色付け、反転)に並べる
     const fx = pane.addFolder({ title: 'Box effect' })
     fx.addBinding(params.effect, 'zoom', { min: 1, max: 4, step: 0.1 })
     fx.addBinding(params.effect, 'blur', { min: 0, max: 30, step: 0.5 })
     fx.addBinding(params.effect, 'mosaic', { min: 0, max: 60, step: 1 })
+    fx.addBinding(params.effect, 'posterize', { min: 0, max: 16, step: 1 })
+    fx.addBinding(params.effect, 'threshold', { min: 0, max: 255, step: 1 })
+    fx.addBinding(params.effect, 'thermal', { min: 0, max: 1, step: 0.05 })
+    fx.addBinding(params.effect, 'rgbShift', { label: 'rgb shift', min: 0, max: 30, step: 0.5 })
     fx.addBinding(params.effect, 'mono')
     fx.addBinding(params.effect, 'tint', { min: 0, max: 1, step: 0.05 })
     const tintColor = fx.addBinding(params.effect, 'tintColor', { label: 'tint color' })
