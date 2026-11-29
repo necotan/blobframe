@@ -4,7 +4,7 @@ import { createDetector } from './lib/detect/detector'
 import { downloadBlob, pickFile, timestamp } from './lib/download'
 import { extensionOf, mergeExportSettings, type ExportSettings } from './lib/exportSettings'
 import { loadMonoFont } from './lib/fonts'
-import { loadImage } from './lib/image'
+import { canvasFits, loadImage, SAFE_CANVAS_PIXELS } from './lib/image'
 import { render } from './lib/render/render'
 import { DEFAULT_SETTINGS, mergeSettings, type Settings } from './lib/settings'
 import type { BlobRegion } from './lib/types'
@@ -60,6 +60,7 @@ export default function App() {
   const [dragging, setDragging] = useState(false)
   const [error, setError] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [exportError, setExportError] = useState(false)
   const [fontReady, setFontReady] = useState(false)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const detectorRef = useRef<ReturnType<typeof createDetector> | null>(null)
@@ -129,6 +130,7 @@ export default function App() {
     const id = ++loadIdRef.current
     setLoading(true)
     setError(false)
+    setExportError(false)
     try {
       const { bitmap, original } = await loadImage(file)
       // 大きな画像の読み込み中に次の画像が選ばれたら、遅れて終わった古いほうは捨てる
@@ -150,29 +152,45 @@ export default function App() {
   const exportImage = useCallback(async () => {
     const canvas = canvasRef.current
     if (!canvas || !image) return
-    const { format, quality, scale } = exportSettingsRef.current
+    setExportError(false)
+    const { format, quality, scale, background, boxEffects } = exportSettingsRef.current
+    const options = { background, boxEffects }
+    // JPEG は透明を持てず、Safari は WebP を書き出せずに PNG にするので、透過のときは PNG に決める
+    const type = background ? `image/${format}` : 'image/png'
     let target = canvas
     if (scale !== 1) {
-      // 表示中の canvas を縮めるより描き直すほうが、線や文字がにじまない
+      const width = Math.max(1, Math.round(image.width * scale))
+      const height = Math.max(1, Math.round(image.height * scale))
+      // 2 倍では端末の canvas の上限を超えることがある。超えた canvas は何も描かれず空の画像が書き出されるので、先に確かめる
+      if (width * height > SAFE_CANVAS_PIXELS && !canvasFits(width, height)) {
+        setExportError(true)
+        return
+      }
+      // 表示中の canvas を拡大縮小するより描き直すほうが、線や文字がにじまない
       target = document.createElement('canvas')
-      target.width = Math.max(1, Math.round(image.width * scale))
-      target.height = Math.max(1, Math.round(image.height * scale))
+      target.width = width
+      target.height = height
       const ctx = target.getContext('2d')
-      if (!ctx) return
+      if (!ctx) {
+        target.width = target.height = 0
+        setExportError(true)
+        return
+      }
       ctx.imageSmoothingQuality = 'high'
-      ctx.scale(target.width / image.width, target.height / image.height)
-      render(ctx, image, regions, settings)
+      ctx.scale(width / image.width, height / image.height)
+      render(ctx, image, regions, settings, options)
     }
-    // プレビューは画素ごとのエフェクトを縮めて処理しているので、元の解像度で描き直してから書き出す。
+    // 透過のときと、プレビューが画素ごとのエフェクトを縮めて処理したときは、表示中の絵をそのまま使えないので描き直す。
     // 書き出し用の canvas を別に作るとメモリが倍になるので、表示中の canvas に描き、toBlob が中身を写したあとでプレビューに戻す
-    const ctx = target === canvas && previewReducedRef.current ? canvas.getContext('2d') : null
-    if (ctx) render(ctx, image, regions, settings)
-    const pending = new Promise<Blob | null>((resolve) => target.toBlob(resolve, `image/${format}`, quality))
+    const ctx = target === canvas && (!background || previewReducedRef.current) ? canvas.getContext('2d') : null
+    if (ctx) render(ctx, image, regions, settings, options)
+    const pending = new Promise<Blob | null>((resolve) => target.toBlob(resolve, type, quality))
     if (ctx) render(ctx, image, regions, settings, { effectSize: PREVIEW_EFFECT_SIZE })
     const blob = await pending
     // iOS は canvas のメモリをすぐには返さず上限に数えたままにするので、書き出し用に作った分は大きさを0にして手放す
     if (target !== canvas) target.width = target.height = 0
     if (blob) downloadBlob(blob, `blobframe-${timestamp()}.${extensionOf(blob)}`)
+    else setExportError(true)
   }, [image, regions, settings])
 
   useEffect(() => {
@@ -226,6 +244,7 @@ export default function App() {
             {image.width}x{image.height} / {regions.length} blobs
             {loading && ' / Loading...'}
             {error && <span className="text-red-400"> / Could not read this image</span>}
+            {exportError && <span className="text-red-400"> / Could not export at this size</span>}
           </p>
         )}
       </main>

@@ -25,7 +25,7 @@ image (ImageBitmap; image.ts shrinks it if the device cannot draw it on a canvas
   -> detect.worker.ts: grayscale -> blur -> method (threshold.ts or quadtree.ts) -> size filter, max count
   -> BlobRegion[] in source pixels
   -> render.ts: draw layers onto a canvas the size of the source
-  -> export: encode that canvas, or redraw it with render() at the export scale (or at full quality when the preview reduced pixel effects), as JPEG / PNG / WebP
+  -> export: encode that canvas, or redraw it with render() at the export scale (or at full quality when the preview reduced pixel effects, or without the background for a transparent PNG), as JPEG / PNG / WebP
 ```
 
 - `App.tsx` re-runs detection only when `settings.detect` changes (compared as a JSON string) or the image changes, after an 80 ms debounce. Every other change only redraws.
