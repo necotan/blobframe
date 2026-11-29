@@ -87,6 +87,10 @@ The selected built-in preset is not stored. The panel finds it by comparing the 
 | `zoom` | 1-4 | Magnification inside boxes, centered on the region. 1 means off. |
 | `blur` | u | Blur strength (size of the shrunk cells before smoothing back). 0 means off. |
 | `mosaic` | u | Mosaic cell size. 0 means off. Overrides `blur` when both are above 0. |
+| `posterize` | 2-16 | Number of levels per color channel. Below 2 means off. |
+| `threshold` | 0-255 | Pixels at or above this brightness turn white, the rest black. Same brightness scale as the label's `{lum}`. 0 means off. |
+| `thermal` | 0-1 | Strength of the thermal color map (black, purple, red, orange, yellow, white by brightness), mixed with the original colors. 0 means off. |
+| `rgbShift` | u | Red moves right and blue moves left by this distance. With mosaic it moves in whole cells. 0 means off. |
 | `tint` | 0-1 | Strength of `tintColor`. Keeps brightness, replaces hue and saturation. 0 means off. |
 | `tintColor` | `#rrggbb` | |
 

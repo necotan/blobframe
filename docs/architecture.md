@@ -25,7 +25,7 @@ image (ImageBitmap; image.ts shrinks it if the device cannot draw it on a canvas
   -> detect.worker.ts: grayscale -> blur -> method (threshold.ts or quadtree.ts) -> size filter, max count
   -> BlobRegion[] in source pixels
   -> render.ts: draw layers onto a canvas the size of the source
-  -> export: encode that canvas, or redraw it with render() at the export scale, as JPEG / PNG / WebP
+  -> export: encode that canvas, or redraw it with render() at the export scale (or at full quality when the preview reduced pixel effects), as JPEG / PNG / WebP
 ```
 
 - `App.tsx` re-runs detection only when `settings.detect` changes (compared as a JSON string) or the image changes, after an 80 ms debounce. Every other change only redraws.
@@ -59,14 +59,16 @@ image (ImageBitmap; image.ts shrinks it if the device cannot draw it on a canvas
 7. Markers.
 8. Labels (kept inside the image so export does not cut them). With overlap avoidance, each label is placed in id order at the first candidate position that does not overlap a label already placed.
 
-## Effects without pixel loops
+## Effects
 
 - Monochrome: fill gray with `globalCompositeOperation = 'saturation'`.
 - Invert: fill white with `'difference'`.
 - Zoom: `drawImage` from a smaller source rectangle centered on the region.
 - Mosaic and blur: draw the region shrunk into a small scratch canvas, then stretch it back, without smoothing for mosaic and with smoothing for blur. Mosaic cells are aligned to one grid over the whole image so overlapping boxes match.
 - Tint: fill the color with `'color'`, which keeps the brightness underneath and replaces hue and saturation.
-- `ctx.filter` is avoided because browser support differs. Per-pixel `getImageData` loops are avoided in the renderer because they get slow on large images and with many boxes; if an effect truly needs pixel access (e.g. thermal map), do it on the region only, or move effects to WebGL.
+- `ctx.filter` is avoided because browser support differs.
+- Posterize, threshold, thermal, and RGB shift need pixel access (`pixelEffects.ts`). Each box is drawn from the source into the scratch canvas, processed with `getImageData` / `putImageData` there, and drawn back with `drawImage`, so the export scale and the box clip still apply. With mosaic or blur they run on the shrunk image, which is cheap. Boxes are always redrawn from the source first, so a nested box is not processed twice.
+- Pixel loops take about 25 ns per pixel, so a 40 MP photo takes about a second per redraw. The preview passes `effectSize: 2048` to `render()`, which processes boxes at most at that long side and stretches them back; `render()` then returns true, and export at scale 1 redraws the canvas at full quality before encoding and restores the preview after `toBlob` has copied it.
 
 ## Adding a detection method
 
