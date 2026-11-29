@@ -23,7 +23,9 @@ Export settings are not part of `Settings`: presets would otherwise change the e
 |---|---|---|
 | `format` | `jpeg` / `png` / `webp` | Default `jpeg`. A browser that cannot encode the format returns PNG (Safari with WebP); the file extension follows the actual type. |
 | `quality` | 0-1 | JPEG and WebP only. Default 0.92. |
-| `scale` | 0.1-1 | Output size relative to the source. Below 1 the image is redrawn at that size, not resampled from the full-size canvas. |
+| `scale` | 0.1-2 | Output size relative to the source. Other than 1 the image is redrawn at that size, not resampled from the full-size canvas. A size the device cannot draw on a canvas shows "Could not export at this size". |
+| `background` | boolean | Default true. False leaves out the photo and the background dim and monochrome, and exports only the overlay as a transparent PNG; `format` and `quality` are ignored. |
+| `boxEffects` | boolean | Default true. With `background` false, draws the photo with the box effects inside boxes when any box effect is on. Without box effects the inside of the boxes stays transparent. |
 
 The selected built-in preset is not stored. The panel finds it by comparing the settings with each preset (`matchPreset` in `presets.ts`), and shows Custom when none matches.
 

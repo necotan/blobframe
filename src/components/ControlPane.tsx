@@ -58,10 +58,13 @@ export function ControlPane(props: Props) {
     file.addButton({ title: 'Open image' }).on('click', () => propsRef.current.onOpenImage())
     const format = file.addBinding(exportParams, 'format', { options: { PNG: 'png', JPEG: 'jpeg', WebP: 'webp' } })
     const quality = file.addBinding(exportParams, 'quality', { min: 0.5, max: 1, step: 0.01 })
-    const scale = file.addBinding(exportParams, 'scale', { min: 0.1, max: 1, step: 0.05 })
+    const scale = file.addBinding(exportParams, 'scale', { min: 0.1, max: 2, step: 0.05 })
+    const background = file.addBinding(exportParams, 'background')
+    const boxEffects = file.addBinding(exportParams, 'boxEffects', { label: 'box effects' })
     // 書き出しの設定は Settings に含めないので、パネル全体の change では扱わない
-    const exportBindings = new Set<unknown>([format, quality, scale])
-    for (const b of [format, quality, scale]) {
+    const fileBindings = [format, quality, scale, background, boxEffects]
+    const exportBindings = new Set<unknown>(fileBindings)
+    for (const b of fileBindings) {
       b.on('change', () => {
         syncVisibility()
         propsRef.current.onExportChange({ ...exportParams })
@@ -207,7 +210,10 @@ export function ControlPane(props: Props) {
     label.addBinding(params.label, 'backgroundColor', { label: 'bg color' })
 
     function syncVisibility() {
-      quality.hidden = exportParams.format === 'png'
+      // 背景を透過するときは PNG に決まるので、形式と品質は使わない
+      format.hidden = !exportParams.background
+      quality.hidden = !exportParams.background || exportParams.format === 'png'
+      boxEffects.hidden = exportParams.background
       // 未知の method は Worker が threshold として扱うので、それに合わせる
       for (const b of thresholdBindings) b.hidden = params.detect.method === 'quadtree'
       for (const b of quadtreeBindings) b.hidden = params.detect.method !== 'quadtree'

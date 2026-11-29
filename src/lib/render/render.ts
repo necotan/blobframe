@@ -14,6 +14,10 @@ export type RenderOptions = {
    * プレビューは縮めて表示するので、指定して処理を軽くする。書き出しでは指定しない
    */
   effectSize?: number
+  /** false で元画像と背景の dim、mono を描かず、透明の上に重ねる部分だけを描く。省略すると true */
+  background?: boolean
+  /** background が false のとき、箱の中のエフェクトを描くか。省略すると true */
+  boxEffects?: boolean
 }
 
 /**
@@ -33,18 +37,24 @@ export function render(
   const u = Math.max(W, H) / 1000
   const effectScale = options.effectSize ? Math.min(1, options.effectSize / Math.max(W, H)) : 1
 
+  const background = options.background !== false
+
   ctx.save()
   ctx.clearRect(0, 0, W, H)
-  ctx.drawImage(source, 0, 0)
-
-  if (s.background.mono) desaturate(ctx, 0, 0, W, H)
-  if (s.background.dim > 0) {
-    ctx.fillStyle = `rgba(0,0,0,${s.background.dim})`
-    ctx.fillRect(0, 0, W, H)
+  if (background) {
+    ctx.drawImage(source, 0, 0)
+    if (s.background.mono) desaturate(ctx, 0, 0, W, H)
+    if (s.background.dim > 0) {
+      ctx.fillStyle = `rgba(0,0,0,${s.background.dim})`
+      ctx.fillRect(0, 0, W, H)
+    }
+    const backgroundChanged = s.background.mono || s.background.dim > 0
+    for (const r of regions) drawEffects(ctx, source, r, s, u, backgroundChanged, effectScale)
+  } else if (options.boxEffects !== false && boxEffectsActive(s.effect)) {
+    // 下に写真が無いので、箱の中は必ず元画像から描き直してからエフェクトを掛ける。
+    // エフェクトが1つも無いときに描き直すと、ただの写真が箱に入るだけなので描かない
+    for (const r of regions) drawEffects(ctx, source, r, s, u, true, effectScale)
   }
-
-  const backgroundChanged = s.background.mono || s.background.dim > 0
-  for (const r of regions) drawEffects(ctx, source, r, s, u, backgroundChanged, effectScale)
   for (const r of regions) drawFill(ctx, r, s.fill, u)
   drawConnections(ctx, regions, s.lines, u, W, H)
   if (s.stroke.enabled) for (const r of regions) drawStroke(ctx, r, s.stroke, u)
@@ -107,6 +117,10 @@ function processPixels(sctx: CanvasRenderingContext2D, w: number, h: number, e: 
   sctx.putImageData(img, 0, 0)
 }
 
+function boxEffectsActive(e: Settings['effect']): boolean {
+  return e.zoom > 1 || e.blur > 0 || e.mosaic > 0 || hasPixelEffects(e) || e.mono || e.tint > 0 || e.invert
+}
+
 function drawEffects(
   ctx: CanvasRenderingContext2D,
   source: Source,
@@ -118,8 +132,8 @@ function drawEffects(
 ) {
   const { zoom, mono, invert: inv, blur, mosaic, tint, tintColor } = s.effect
   const cell = (mosaic > 0 ? mosaic : blur) * u
+  if (!backgroundChanged && !boxEffectsActive(s.effect)) return
   const pixel = hasPixelEffects(s.effect)
-  if (!backgroundChanged && zoom <= 1 && cell <= 0 && !pixel && !mono && tint <= 0 && !inv) return
   ctx.save()
   clipRect(ctx, r)
   // 背景を暗く/モノクロにした分も、箱の中は元画像から描き直す

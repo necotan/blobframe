@@ -1,6 +1,6 @@
 // iOS Safari の canvas は上限を超えると何も描かれない。上限は iOS 17 までは 4096x4096、iOS 18 からは 8192x8192 と報告されている。
 // この画素数以下はどの端末でも描けるので確かめず、超えるときだけ実際に描けるかを試す
-const SAFE_CANVAS_PIXELS = 4096 * 4096
+export const SAFE_CANVAS_PIXELS = 4096 * 4096
 
 export type LoadedImage = {
   bitmap: ImageBitmap
@@ -29,8 +29,9 @@ export async function loadImage(file: Blob): Promise<LoadedImage> {
   return { bitmap: resized, original: { width, height } }
 }
 
-// 上限を超えた canvas は例外を出さずに空のまま描画を無視するので、右下の1画素を描いて読み戻せるかで確かめる
-function canvasFits(width: number, height: number): boolean {
+/** この大きさの canvas にこの端末で描けるかを返す。実際に確保して確かめるので、SAFE_CANVAS_PIXELS 以下では呼ばなくてよい。 */
+export function canvasFits(width: number, height: number): boolean {
+  // 上限を超えた canvas は例外を出さずに空のまま描画を無視するので、右下の1画素を描いて読み戻せるかで確かめる
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height

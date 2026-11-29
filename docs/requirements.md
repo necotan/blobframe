@@ -44,7 +44,7 @@ What blobframe does and what is planned. How the code is organized is in `docs/a
 - Lines: none, chain (greedy nearest path from the largest region), nearest k, minimum spanning tree, Delaunay triangulation, all pairs within a radius, snapline (from the bottom, center, or top of the image to each region); straight or curved (curvature); dashed; color, width, opacity; ends at the box center or cut at the box edge, with a gap.
 - Marker: none, cross, dot, circle.
 - Label: template (`{x:03}` style placeholders), coordinates in pixels or 0-100, position, overlap handling (allow, move to a free position, or move and hide when none is free), font size, colors, background band.
-- Output: JPEG (default), PNG, or WebP; quality for JPEG and WebP; scale 0.1-1 of the source resolution, redrawn at that size so lines and labels stay sharp. Export settings are kept in the browser apart from the look settings, so presets do not change them.
+- Output: JPEG (default), PNG, or WebP; quality for JPEG and WebP; scale 0.1-2 of the source resolution, redrawn at that size so lines and labels stay sharp; optionally without the photo as a transparent PNG overlay for compositing, with or without the box effects. Export settings are kept in the browser apart from the look settings, so presets do not change them.
 - Presets: seventeen built-in looks (Default, Classic, Tracker, Quadtree Mesh, Minimal, Invert, Blueprint, Hacker, ESP, Aimbot, Censor, Heat, Frosted, Constellation, Network, Radar, Clean). Applying one replaces all settings, detection included. The list shows Custom when the settings match no preset.
 - Settings: saved automatically in the browser; saved and loaded as JSON files. Choosing the Default preset resets to defaults.
 - UI text is English.
@@ -62,7 +62,6 @@ What blobframe does and what is planned. How the code is organized is in `docs/a
 - Marker: crosshair.
 - Label: more values (color hex, score), more positions.
 - Background: vignette, scanlines, noise, grid.
-- Output: 2x resolution, transparent overlay only (for compositing).
 - Presets: a named list stored in the browser, shareable by URL.
 - Layer order: let users reorder fill, lines, stroke, markers, and labels.
 - UI text in Japanese and English.
