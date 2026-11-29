@@ -24,6 +24,15 @@ const MINT = '#3dffc2'
  */
 export const PRESETS: Preset[] = [
   preset('default', 'Default', {}),
+  // 0470964 で既定を白に変える前の既定値
+  preset('classic', 'Classic', {
+    effect: { mono: true },
+    fill: { mode: 'mesh', color: GREEN },
+    stroke: { color: GREEN, width: 1.5 },
+    lines: { shape: 'curve', dashed: true, color: GREEN, opacity: 0.8 },
+    marker: { color: GREEN },
+    label: { backgroundColor: GREEN },
+  }),
   preset('tracker', 'Tracker', {
     background: { dim: 0.35, mono: true },
     effect: { mono: false },
