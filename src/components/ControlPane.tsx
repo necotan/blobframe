@@ -137,6 +137,13 @@ export function ControlPane(props: Props) {
     const bg = pane.addFolder({ title: 'Background', expanded: false })
     bg.addBinding(params.background, 'dim', { min: 0, max: 1, step: 0.05 })
     bg.addBinding(params.background, 'mono')
+    bg.addBinding(params.background, 'vignette', { min: 0, max: 1, step: 0.05 })
+    bg.addBinding(params.background, 'noise', { min: 0, max: 1, step: 0.05 })
+    bg.addBinding(params.background, 'scanlines', { min: 0, max: 1, step: 0.05 })
+    const scanlineSpacing = bg.addBinding(params.background, 'scanlineSpacing', { label: 'scanline spacing', min: 1, max: 20, step: 0.5 })
+    bg.addBinding(params.background, 'grid', { min: 0, max: 200, step: 5 })
+    const gridColor = bg.addBinding(params.background, 'gridColor', { label: 'grid color' })
+    const gridOpacity = bg.addBinding(params.background, 'gridOpacity', { label: 'grid opacity', min: 0, max: 1, step: 0.05 })
 
     // 描く順(ズーム、ぼかしかモザイク、ポスタライズ、2値化、サーモ、色ずれ、モノクロ、色付け、反転)に並べる
     const fx = pane.addFolder({ title: 'Box effect' })
@@ -210,6 +217,9 @@ export function ControlPane(props: Props) {
     label.addBinding(params.label, 'backgroundColor', { label: 'bg color' })
 
     function syncVisibility() {
+      scanlineSpacing.hidden = params.background.scanlines <= 0
+      gridColor.hidden = params.background.grid <= 0
+      gridOpacity.hidden = params.background.grid <= 0
       // 背景を透過するときは PNG に決まるので、形式と品質は使わない
       format.hidden = !exportParams.background
       quality.hidden = !exportParams.background || exportParams.format === 'png'

@@ -37,7 +37,7 @@ What blobframe does and what is planned. How the code is organized is in `docs/a
   - Only cells with at least half the detail limit become boxes, so flat areas stay empty. Cells larger than min depth are skipped.
   - `minSize` also stops splitting, so detailed areas are not lost as boxes too small to keep.
 - Shared detection parameters: blur, processing resolution, min and max box size, max count, max overlap (drop smaller boxes that overlap a larger one by more than this share), padding, edge margin (no boxes within this distance of the image edges).
-- Background: dim, monochrome.
+- Background (outside the boxes only, in this order): monochrome, dim, noise, scanlines, grid, vignette.
 - In-box effects, applied in this order and combinable: zoom, blur or mosaic (mosaic wins when both are set; mosaic cells align to one grid over the whole image), posterize, threshold, thermal color map, RGB shift, monochrome, tint (keeps brightness, replaces hue and saturation), invert.
 - Fill: none, solid, mesh (spacing and line width).
 - Stroke: on or off, solid, dashed, or corners only.
@@ -61,7 +61,6 @@ What blobframe does and what is planned. How the code is organized is in `docs/a
 - Lines: random; elbow and arc shapes.
 - Marker: crosshair.
 - Label: more values (color hex, score), more positions.
-- Background: vignette, scanlines, noise, grid.
 - Presets: a named list stored in the browser, shareable by URL.
 - Layer order: let users reorder fill, lines, stroke, markers, and labels.
 - UI text in Japanese and English.

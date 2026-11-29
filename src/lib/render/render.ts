@@ -43,12 +43,19 @@ export function render(
   ctx.clearRect(0, 0, W, H)
   if (background) {
     ctx.drawImage(source, 0, 0)
-    if (s.background.mono) desaturate(ctx, 0, 0, W, H)
-    if (s.background.dim > 0) {
-      ctx.fillStyle = `rgba(0,0,0,${s.background.dim})`
+    const bg = s.background
+    if (bg.mono) desaturate(ctx, 0, 0, W, H)
+    if (bg.dim > 0) {
+      ctx.fillStyle = `rgba(0,0,0,${bg.dim})`
       ctx.fillRect(0, 0, W, H)
     }
-    const backgroundChanged = s.background.mono || s.background.dim > 0
+    if (bg.noise > 0) drawNoise(ctx, W, H, u, Math.min(1, bg.noise))
+    if (bg.scanlines > 0) drawScanlines(ctx, W, H, Math.max(1, bg.scanlineSpacing) * u, Math.min(1, bg.scanlines))
+    // 線の太さが 1u なので、細かすぎると線で埋まって線の数も増えすぎる。パネルの最小の刻みの 5u より詰めない
+    if (bg.grid > 0) drawGrid(ctx, W, H, u, Math.max(5, bg.grid) * u, bg.gridColor, Math.min(1, bg.gridOpacity))
+    if (bg.vignette > 0) drawVignette(ctx, W, H, Math.min(1, bg.vignette))
+    // 背景を変えたときは、箱の中を元画像から描き直して、背景の分を箱の中から消す
+    const backgroundChanged = bg.mono || bg.dim > 0 || bg.noise > 0 || bg.scanlines > 0 || bg.grid > 0 || bg.vignette > 0
     for (const r of regions) drawEffects(ctx, source, r, s, u, backgroundChanged, effectScale)
   } else if (options.boxEffects !== false && boxEffectsActive(s.effect)) {
     // 下に写真が無いので、箱の中は必ず元画像から描き直してからエフェクトを掛ける。
@@ -97,6 +104,86 @@ function invert(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, 
   ctx.fillStyle = '#ffffff'
   ctx.fillRect(x, y, w, h)
   ctx.restore()
+}
+
+// 楕円にした放射グラデーション。半径 0.5 までは暗くせず、四隅(半径 sqrt(2))で amount になる
+function drawVignette(ctx: CanvasRenderingContext2D, W: number, H: number, amount: number) {
+  ctx.save()
+  ctx.translate(W / 2, H / 2)
+  ctx.scale(W / 2, H / 2)
+  const g = ctx.createRadialGradient(0, 0, 0.5, 0, 0, Math.SQRT2)
+  g.addColorStop(0, 'rgba(0,0,0,0)')
+  g.addColorStop(1, `rgba(0,0,0,${amount})`)
+  ctx.fillStyle = g
+  ctx.fillRect(-1, -1, 2, 2)
+  ctx.restore()
+}
+
+function drawScanlines(ctx: CanvasRenderingContext2D, W: number, H: number, spacing: number, amount: number) {
+  ctx.save()
+  ctx.fillStyle = `rgba(0,0,0,${amount})`
+  ctx.beginPath()
+  for (let y = 0; y < H; y += spacing) ctx.rect(0, y, W, spacing / 2)
+  ctx.fill()
+  ctx.restore()
+}
+
+// 画像の中心に線が来るようにそろえ、左右と上下の余りを同じにする
+function drawGrid(ctx: CanvasRenderingContext2D, W: number, H: number, u: number, spacing: number, color: string, opacity: number) {
+  ctx.save()
+  ctx.globalAlpha = opacity
+  ctx.strokeStyle = color
+  ctx.lineWidth = u
+  ctx.beginPath()
+  for (let x = (W / 2) % spacing; x < W; x += spacing) {
+    ctx.moveTo(x, 0)
+    ctx.lineTo(x, H)
+  }
+  for (let y = (H / 2) % spacing; y < H; y += spacing) {
+    ctx.moveTo(0, y)
+    ctx.lineTo(W, y)
+  }
+  ctx.stroke()
+  ctx.restore()
+}
+
+const NOISE_SIZE = 256
+let noiseTile: HTMLCanvasElement | null = null
+
+// 'overlay' は 128 の灰色で下地を変えないので、平均 128 のノイズを重ねると明るさを保ったまま粒だけが乗る
+function drawNoise(ctx: CanvasRenderingContext2D, W: number, H: number, u: number, amount: number) {
+  noiseTile ??= createNoiseTile()
+  const pattern = noiseTile && ctx.createPattern(noiseTile, 'repeat')
+  if (!pattern) return
+  ctx.save()
+  ctx.globalCompositeOperation = 'overlay'
+  ctx.globalAlpha = amount
+  // 粒を 1u の大きさにする。元画像の 1px だと、大きな写真を縮めて表示したときに見えなくなる
+  ctx.scale(u, u)
+  ctx.imageSmoothingEnabled = false
+  ctx.fillStyle = pattern
+  ctx.fillRect(0, 0, W / u, H / u)
+  ctx.restore()
+}
+
+// 描き直すたびや書き出しで粒が変わらないよう、シード付きの乱数(mulberry32)で一度だけ作る
+function createNoiseTile(): HTMLCanvasElement | null {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = NOISE_SIZE
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return null
+  const img = ctx.createImageData(NOISE_SIZE, NOISE_SIZE)
+  let seed = 0x2f6b1a3d
+  for (let i = 0; i < img.data.length; i += 4) {
+    seed = (seed + 0x6d2b79f5) | 0
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    const v = ((t ^ (t >>> 14)) >>> 0) & 255
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = v
+    img.data[i + 3] = 255
+  }
+  ctx.putImageData(img, 0, 0)
+  return canvas
 }
 
 // モザイクとぼかしで縮小した画像や、画素ごとに処理する箱の画像を置く作業用の canvas。箱ごとに要素を作らないよう使い回す

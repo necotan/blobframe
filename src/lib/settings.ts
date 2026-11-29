@@ -26,9 +26,23 @@ export type DetectSettings = {
 
 export type Settings = {
   detect: DetectSettings
+  /** 箱の外だけに掛ける。描く順は mono -> dim -> noise -> scanlines -> grid -> vignette */
   background: {
     dim: number
     mono: boolean
+    /** 周辺を暗くする強さ 0-1。0 でオフ */
+    vignette: number
+    /** 粒状のノイズの強さ 0-1。粒の大きさは 1u。0 でオフ */
+    noise: number
+    /** 横の走査線の濃さ 0-1。0 でオフ */
+    scanlines: number
+    /** 走査線の間隔(u)。線の太さは間隔の半分 */
+    scanlineSpacing: number
+    /** 方眼の間隔(u)。0 でオフ */
+    grid: number
+    gridColor: string
+    /** 方眼の線の不透明度 0-1 */
+    gridOpacity: number
   }
   effect: {
     invert: boolean
@@ -124,6 +138,13 @@ export const DEFAULT_SETTINGS: Settings = {
   background: {
     dim: 0.2,
     mono: false,
+    vignette: 0,
+    noise: 0,
+    scanlines: 0,
+    scanlineSpacing: 4,
+    grid: 0,
+    gridColor: WHITE,
+    gridOpacity: 0.2,
   },
   effect: {
     invert: false,

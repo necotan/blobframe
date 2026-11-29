@@ -32,7 +32,7 @@ Open an image, and blobframe finds regions and frames them. Every part of the lo
   - Quadtree: the image is split into smaller cells where it has more detail, so boxes gather around edges and texture.
   - Min and max box size, max count, blur, and padding are adjustable for both. An edge margin keeps boxes away from the image edges, and smaller boxes that overlap a larger one can be removed.
 - **Boxes**: solid, dashed, or corner-only outlines; solid or mesh fill.
-- **Inside the boxes**: zoom, blur, mosaic, posterize, threshold, thermal colors, RGB shift, monochrome, tint, invert, combined freely. The area outside can be dimmed or made monochrome.
+- **Inside the boxes**: zoom, blur, mosaic, posterize, threshold, thermal colors, RGB shift, monochrome, tint, invert, combined freely. The area outside can be dimmed, made monochrome, or given a vignette, grain, scanlines, or a grid.
 - **Lines**: connect boxes in a chain, to their nearest neighbors, as a minimum spanning tree, as a Delaunay triangulation, or to every box within a radius, or draw snaplines from the bottom, center, or top of the image to each box, with straight or curved, solid or dashed lines. Lines can stop at the box edge.
 - **Markers and labels**: a cross, dot, or circle at the center, and labels from a template such as `X{x:03}Y{y:03}` (-> `X075Y034`). Overlapping labels can be moved to a free spot or hidden.
 - **Presets**: seventeen built-in looks (Default, Classic, Tracker, Quadtree Mesh, Minimal, Invert, Blueprint, Hacker, ESP, Aimbot, Censor, Heat, Frosted, Constellation, Network, Radar, Clean) to start from. Your own settings can be saved and loaded as JSON files.

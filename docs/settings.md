@@ -79,6 +79,15 @@ The selected built-in preset is not stored. The panel finds it by comparing the 
 |---|---|---|
 | `dim` | 0-1 | Black overlay outside the boxes. |
 | `mono` | boolean | Monochrome outside the boxes. |
+| `vignette` | 0-1 | Darkens toward the corners. 0 means off. |
+| `noise` | 0-1 | Film-like grain, 1 u per grain, the same on every redraw. 0 means off. |
+| `scanlines` | 0-1 | Darkness of horizontal scanlines. 0 means off. |
+| `scanlineSpacing` | u | Distance between scanlines; each line is half of it. |
+| `grid` | u | Grid spacing, centered on the image, 1 u lines. 0 means off; values below 5 count as 5. |
+| `gridColor` | `#rrggbb` | |
+| `gridOpacity` | 0-1 | |
+
+All background keys apply outside the boxes only, in this order: mono, dim, noise, scanlines, grid, vignette. A transparent export draws none of them.
 
 ### effect
 
