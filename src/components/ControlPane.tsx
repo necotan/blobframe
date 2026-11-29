@@ -134,7 +134,7 @@ export function ControlPane(props: Props) {
     d.addBinding(params.detect, 'padding', { min: 0, max: 100, step: 1 })
     d.addBinding(params.detect, 'margin', { label: 'edge margin', min: 0, max: 2000, step: 1 })
 
-    const bg = pane.addFolder({ title: 'Background', expanded: false })
+    const bg = pane.addFolder({ title: 'Background' })
     bg.addBinding(params.background, 'dim', { min: 0, max: 1, step: 0.05 })
     bg.addBinding(params.background, 'mono')
     bg.addBinding(params.background, 'vignette', { min: 0, max: 1, step: 0.05 })
