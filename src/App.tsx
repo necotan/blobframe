@@ -33,6 +33,15 @@ function loadExportSettings(): ExportSettings {
   }
 }
 
+// 開発中だけ、スマホでも重さを数字で見られるようステータス行に出す。
+// render は描く命令を出すまでの時間で、frame は次のフレームが始まるまで。iOS は描画を後でまとめて行うので frame のほうが実感に近い
+function showRenderTime(el: HTMLElement | null, start: number) {
+  const js = performance.now() - start
+  requestAnimationFrame(() => {
+    if (el) el.textContent = ` / render ${Math.round(js)}ms, frame ${Math.round(performance.now() - start)}ms`
+  })
+}
+
 function saveToStorage(key: string, value: unknown) {
   try {
     localStorage.setItem(key, JSON.stringify(value))
@@ -66,6 +75,7 @@ export default function App() {
   const detectorRef = useRef<ReturnType<typeof createDetector> | null>(null)
   const loadIdRef = useRef(0)
   const previewReducedRef = useRef(false)
+  const renderTimeRef = useRef<HTMLSpanElement>(null)
 
   useEffect(() => {
     let active = true
@@ -104,13 +114,21 @@ export default function App() {
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas || !image) return
-    if (canvas.width !== image.width || canvas.height !== image.height) {
-      canvas.width = image.width
-      canvas.height = image.height
-    }
-    const ctx = canvas.getContext('2d')
-    // iOS は canvas のメモリ上限を超えると null を返す。例外にすると React が画面全体を外して真っ白になる
-    if (ctx) previewReducedRef.current = render(ctx, image, regions, settings, { effectSize: PREVIEW_EFFECT_SIZE })
+    // スライダーの change は指が動くたびに来る。そのたびに描くと、描画が1フレームより長いときに入力が溜まり、指に遅れて付いてくる。
+    // 次のフレームまで待ち、その間に来た変更は前の予約を取り消して、最新の設定で1回だけ描く
+    const frame = requestAnimationFrame(() => {
+      if (canvas.width !== image.width || canvas.height !== image.height) {
+        canvas.width = image.width
+        canvas.height = image.height
+      }
+      const ctx = canvas.getContext('2d')
+      // iOS は canvas のメモリ上限を超えると null を返す。例外にすると React が画面全体を外して真っ白になる
+      if (!ctx) return
+      const start = performance.now()
+      previewReducedRef.current = render(ctx, image, regions, settings, { effectSize: PREVIEW_EFFECT_SIZE })
+      if (import.meta.env.DEV) showRenderTime(renderTimeRef.current, start)
+    })
+    return () => cancelAnimationFrame(frame)
     // fontReady は描画には使わないが、フォント読み込み後にラベルを描き直すために依存に入れる
   }, [image, regions, settings, fontReady])
 
@@ -245,6 +263,7 @@ export default function App() {
             {loading && ' / Loading...'}
             {error && <span className="text-red-400"> / Could not read this image</span>}
             {exportError && <span className="text-red-400"> / Could not export at this size</span>}
+            {import.meta.env.DEV && <span ref={renderTimeRef} />}
           </p>
         )}
       </main>
