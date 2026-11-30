@@ -14,16 +14,18 @@ export type DetectRequest = {
 
 export type DetectResponse = { requestId: number; regions: BlobRegion[] }
 
-const methods: Record<DetectSettings['method'], typeof detectThreshold> = {
-  threshold: detectThreshold,
-  quadtree: detectQuadtree,
-}
+// 保存データや読み込んだプリセットの method は、文字列かどうかしか確かめていない。
+// オブジェクトで引くと "toString" などで Object.prototype の関数を拾って呼んでしまうので、登録したものだけを返す Map にする
+const methods = new Map<string, typeof detectThreshold>([
+  ['threshold', detectThreshold],
+  ['quadtree', detectQuadtree],
+] satisfies [DetectSettings['method'], typeof detectThreshold][])
 
 self.onmessage = (e: MessageEvent<DetectRequest>) => {
   const { requestId, pixels, srcWidth, srcHeight, settings } = e.data
   const gray = toGray(pixels.data, pixels.width, pixels.height)
   const src = { scale: srcWidth / pixels.width, width: srcWidth, height: srcHeight }
-  // 保存データの method は許可された値か確かめていないので、未知の値は threshold として扱う
-  const detect = methods[settings.method] ?? detectThreshold
+  // 未知の method は threshold として扱う
+  const detect = methods.get(settings.method) ?? detectThreshold
   self.postMessage({ requestId, regions: detect(gray, src, settings) } satisfies DetectResponse)
 }
