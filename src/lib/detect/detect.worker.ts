@@ -14,18 +14,13 @@ export type DetectRequest = {
 
 export type DetectResponse = { requestId: number; regions: BlobRegion[] }
 
-// 保存データや読み込んだプリセットの method は、文字列かどうかしか確かめていない。
-// オブジェクトで引くと "toString" などで Object.prototype の関数を拾って呼んでしまうので、登録したものだけを返す Map にする
-const methods = new Map<string, typeof detectThreshold>([
-  ['threshold', detectThreshold],
-  ['quadtree', detectQuadtree],
-] satisfies [DetectSettings['method'], typeof detectThreshold][])
-
 self.onmessage = (e: MessageEvent<DetectRequest>) => {
   const { requestId, pixels, srcWidth, srcHeight, settings } = e.data
   const gray = toGray(pixels.data, pixels.width, pixels.height)
   const src = { scale: srcWidth / pixels.width, width: srcWidth, height: srcHeight }
-  // 未知の method は threshold として扱う
-  const detect = methods.get(settings.method) ?? detectThreshold
+  // 保存データや読み込んだプリセットの method は、文字列かどうかしか確かめていない。
+  // 名前で関数を引くと、Map にして ?? で既定に戻しても CodeQL は undefined を呼びうると判定する(js/unvalidated-dynamic-method-call)。
+  // 比べて選び、未知の method は threshold として扱う
+  const detect = settings.method === 'quadtree' ? detectQuadtree : detectThreshold
   self.postMessage({ requestId, regions: detect(gray, src, settings) } satisfies DetectResponse)
 }
