@@ -15,18 +15,43 @@ export async function loadImage(file: Blob): Promise<LoadedImage> {
   if (width * height <= SAFE_CANVAS_PIXELS || canvasFits(width, height)) return { bitmap, original: null }
 
   const scale = Math.sqrt(SAFE_CANVAS_PIXELS / (width * height))
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.floor(width * scale)
-  canvas.height = Math.floor(height * scale)
-  const ctx = canvas.getContext('2d')
-  // iOS は canvas 全体のメモリ上限を超えると null を返す。例外にして読み込み失敗として表示させる
-  if (!ctx) throw new Error('canvas memory limit')
-  ctx.imageSmoothingQuality = 'high'
-  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+  const canvas = resizedCanvas(bitmap, Math.floor(width * scale), Math.floor(height * scale))
   bitmap.close()
   const resized = await createImageBitmap(canvas)
   canvas.width = canvas.height = 0
   return { bitmap: resized, original: { width, height } }
+}
+
+/**
+ * 長辺が maxSize を超えるときは縮めて描いた canvas を返し、超えなければ bitmap をそのまま返す。bitmap は閉じない。
+ * 返した canvas は、使い終わったら幅と高さを 0 にしてメモリを手放すこと。
+ */
+export function previewOf(bitmap: ImageBitmap, maxSize: number): ImageBitmap | HTMLCanvasElement {
+  const scale = maxSize / Math.max(bitmap.width, bitmap.height)
+  if (scale >= 1) return bitmap
+  // 箱のエフェクトは、この画像から CPU 側の作業用 canvas へ読んで処理する。GPU 側の画像だと箱ごとに全体を読み戻すことになり、
+  // Chrome では blur と mosaic が 10 倍以上遅くなった。ImageBitmap にすると GPU 側に移ることがあるので、canvas のまま使う
+  return resizedCanvas(bitmap, Math.max(1, Math.round(bitmap.width * scale)), Math.max(1, Math.round(bitmap.height * scale)), {
+    willReadFrequently: true,
+  })
+}
+
+// createImageBitmap の resizeWidth は Safari での対応がはっきりしないので、canvas に描いて縮める
+function resizedCanvas(
+  bitmap: ImageBitmap,
+  width: number,
+  height: number,
+  settings?: CanvasRenderingContext2DSettings,
+): HTMLCanvasElement {
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  const ctx = canvas.getContext('2d', settings)
+  // iOS は canvas 全体のメモリ上限を超えると null を返す。例外にして読み込み失敗として表示させる
+  if (!ctx) throw new Error('canvas memory limit')
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(bitmap, 0, 0, width, height)
+  return canvas
 }
 
 /** この大きさの canvas にこの端末で描けるかを返す。実際に確保して確かめるので、SAFE_CANVAS_PIXELS 以下では呼ばなくてよい。 */

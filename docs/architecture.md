@@ -24,11 +24,14 @@ image (ImageBitmap; image.ts shrinks it if the device cannot draw it on a canvas
   -> detector.ts: downscale to processSize on the main thread
   -> detect.worker.ts: grayscale -> blur -> method (threshold.ts or quadtree.ts) -> size filter, max count
   -> BlobRegion[] in source pixels
-  -> render.ts: draw layers onto a canvas the size of the source
-  -> export: encode that canvas, or redraw it with render() at the export scale (or at full quality when the preview reduced pixel effects, or without the background for a transparent PNG), as JPEG / PNG / WebP
+  -> render.ts: draw layers onto the preview canvas (long side at most 2048 px)
+  -> export: redraw with render() from the full-size source onto a new canvas at the export scale (without the background for a transparent PNG), as JPEG / PNG / WebP
 ```
 
 - `App.tsx` re-runs detection only when `settings.detect` changes (compared as a JSON string) or the image changes, after an 80 ms debounce. Every other change only redraws.
+- The preview draws from a copy of the image shrunk to a long side of 2048 px (`previewOf` in `image.ts`), onto a canvas of that size. Redrawing a 12-24 MP phone photo at full size on every slider move was too slow on phones, and the screen shows no more detail than this. Coordinates stay in source pixels: `App.tsx` sets `ctx.setTransform` to the preview scale and passes the copy as `preview` to `render()`, which reads pixels from it. Boxes, labels, `u`, and the mosaic grid are therefore the same as in the export.
+- The shrunk copy is a canvas created with `willReadFrequently`, not an `ImageBitmap`. Box effects copy pixels from it into the CPU-side scratch canvas; from a GPU-side image, each box read back the whole image, and blur and mosaic became more than 10 times slower in Chrome.
+- Export always redraws from the full-size source onto a new canvas and sets its size to 0 after `toBlob`, so the memory is returned on iOS.
 - The preview redraws in `requestAnimationFrame`, and a newer change cancels the pending frame. Sliders fire a change on every pointer move, and drawing each one made input pile up behind slow redraws on phones; now there is at most one redraw per frame, always with the latest settings. In development the status line also shows the time of the last redraw.
 - `detector.ts` gives each request an id and drops results that are not the latest, so a slow old result never overwrites a newer one.
 - `App.tsx` keeps the image a result belongs to and ignores results for a previous image.
@@ -37,6 +40,7 @@ image (ImageBitmap; image.ts shrinks it if the device cannot draw it on a canvas
 
 - The panel sits to the right of the image only when the window is at least Tailwind's `md` width and landscape (`md:landscape:`). Otherwise the image is on top and the panel below; a portrait tablet gets the full width for the image this way.
 - Stacked, the image area is sized to the image's aspect ratio (at most 60% of the screen height), so a wide photo leaves no empty band and the panel gets the rest.
+- The canvas fills the image area with `object-contain` (`h-full w-full`), not `max-h-full max-w-full`: the preview canvas is at most 2048 px, so on a screen wider than that it would otherwise stay smaller than the area.
 - On touch devices (`pointer: coarse`), `pane.css` raises Tweakpane's row height to 32 px and the font to 13 px. Text inputs use 16 px because iOS Safari zooms in on focus below that.
 - iOS Safari draws nothing on a canvas over its size limit, reported as 4096 x 4096 up to iOS 17 and 8192 x 8192 from iOS 18 (not documented by Apple). `loadImage` in `image.ts` checks images over 4096 x 4096 pixels by drawing one pixel at the far corner and reading it back; if it fails, the image is shrunk to 4096 x 4096 pixels and the status line shows the original size. Desktop browsers and iOS 18 with photos up to about 67 MP pass the check and keep the full size.
 
@@ -70,7 +74,7 @@ image (ImageBitmap; image.ts shrinks it if the device cannot draw it on a canvas
 - Background effects (vignette, noise, scanlines, grid) are drawn over the whole background, and the boxes are then redrawn from the source, like dim and mono. Vignette is a radial gradient scaled into an ellipse. Noise is a 256 x 256 tile made once from a seeded random generator, so it is the same on every redraw and in the export; it is laid as a pattern scaled by `u` with `'overlay'`, which keeps the average brightness.
 - `ctx.filter` is avoided because browser support differs.
 - Posterize, threshold, thermal, and RGB shift need pixel access (`pixelEffects.ts`). Each box is drawn from the source into the scratch canvas, processed with `getImageData` / `putImageData` there, and drawn back with `drawImage`, so the export scale and the box clip still apply. With mosaic or blur they run on the shrunk image, which is cheap. Boxes are always redrawn from the source first, so a nested box is not processed twice.
-- Pixel loops take about 25 ns per pixel, so a 40 MP photo takes about a second per redraw. The preview passes `effectSize: 2048` to `render()`, which processes boxes at most at that long side and stretches them back; `render()` then returns true, and export at scale 1 redraws the canvas at full quality before encoding and restores the preview after `toBlob` has copied it.
+- Pixel effects are processed at the resolution of the image they read from: the 2048 px preview copy in the preview, the source in the export. A 40 MP photo processed at full size takes about a second per redraw, so the preview never does that. Without zoom, the copy into the scratch canvas is about 1:1, so it is drawn without smoothing; `imageSmoothingQuality = 'high'` there took longer than the pixel loop itself in Chrome.
 
 ## Adding a detection method
 

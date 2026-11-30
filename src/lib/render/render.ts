@@ -10,10 +10,10 @@ type Source = CanvasImageSource & { width: number; height: number }
 
 export type RenderOptions = {
   /**
-   * 画素ごとの箱のエフェクト(posterize など)を処理する解像度の上限。画像の長辺の px。
-   * プレビューは縮めて表示するので、指定して処理を軽くする。書き出しでは指定しない
+   * source を縮めた画像。指定すると画素はこちらから読み、箱のエフェクトもこの解像度で処理する。
+   * 座標は source の px のままなので、ctx の変形で canvas の大きさに合わせておくこと。書き出しでは指定しない
    */
-  effectSize?: number
+  preview?: Source
   /** false で元画像と背景の dim、mono を描かず、透明の上に重ねる部分だけを描く。省略すると true */
   background?: boolean
   /** background が false のとき、箱の中のエフェクトを描くか。省略すると true */
@@ -21,9 +21,9 @@ export type RenderOptions = {
 }
 
 /**
- * source に検出結果を重ねて ctx に描く。ctx の canvas は source と同じサイズにしておくこと。
+ * source に検出結果を重ねて ctx に描く。座標は source の px で描くので、canvas が source と違う大きさなら
+ * ctx の変形(scale など)で source の座標が canvas に合うようにしておくこと。
  * 線幅や文字サイズの設定値は「長辺1000pxの画像での px」として扱い、画像サイズに比例させる。
- * 画素ごとのエフェクトを effectSize に合わせて縮めて処理したときは true を返す。そのときの絵は書き出しに使わず、描き直すこと。
  */
 export function render(
   ctx: CanvasRenderingContext2D,
@@ -31,18 +31,19 @@ export function render(
   regions: BlobRegion[],
   s: Settings,
   options: RenderOptions = {},
-): boolean {
+) {
   const W = source.width
   const H = source.height
   const u = Math.max(W, H) / 1000
-  const effectScale = options.effectSize ? Math.min(1, options.effectSize / Math.max(W, H)) : 1
+  const image = options.preview ?? source
+  const pixels: Pixels = { image, scale: image.width / W }
 
   const background = options.background !== false
 
   ctx.save()
   ctx.clearRect(0, 0, W, H)
   if (background) {
-    ctx.drawImage(source, 0, 0)
+    drawSource(ctx, pixels, 0, 0, W, H, 0, 0, W, H)
     const bg = s.background
     if (bg.mono) desaturate(ctx, 0, 0, W, H)
     if (bg.dim > 0) {
@@ -56,11 +57,11 @@ export function render(
     if (bg.vignette > 0) drawVignette(ctx, W, H, Math.min(1, bg.vignette))
     // 背景を変えたときは、箱の中を元画像から描き直して、背景の分を箱の中から消す
     const backgroundChanged = bg.mono || bg.dim > 0 || bg.noise > 0 || bg.scanlines > 0 || bg.grid > 0 || bg.vignette > 0
-    for (const r of regions) drawEffects(ctx, source, r, s, u, backgroundChanged, effectScale)
+    for (const r of regions) drawEffects(ctx, pixels, r, s, u, backgroundChanged)
   } else if (options.boxEffects !== false && boxEffectsActive(s.effect)) {
     // 下に写真が無いので、箱の中は必ず元画像から描き直してからエフェクトを掛ける。
     // エフェクトが1つも無いときに描き直すと、ただの写真が箱に入るだけなので描かない
-    for (const r of regions) drawEffects(ctx, source, r, s, u, true, effectScale)
+    for (const r of regions) drawEffects(ctx, pixels, r, s, u, true)
   }
   for (const r of regions) drawFill(ctx, r, s.fill, u)
   drawConnections(ctx, regions, s.lines, u, W, H)
@@ -68,7 +69,26 @@ export function render(
   for (const r of regions) drawMarker(ctx, r, s.marker, u)
   if (s.label.enabled) drawLabels(ctx, regions, s.label, u, W, H)
   ctx.restore()
-  return effectScale < 1 && regions.length > 0 && hasPixelEffects(s.effect)
+}
+
+// 画素を読む画像と、source の px に対するその画像の倍率
+type Pixels = { image: Source; scale: number }
+
+// 読む範囲は source の px で渡し、縮めた画像から読むときはここで換算する
+function drawSource(
+  ctx: CanvasRenderingContext2D,
+  p: Pixels,
+  sx: number,
+  sy: number,
+  sw: number,
+  sh: number,
+  dx: number,
+  dy: number,
+  dw: number,
+  dh: number,
+) {
+  const k = p.scale
+  ctx.drawImage(p.image, sx * k, sy * k, sw * k, sh * k, dx, dy, dw, dh)
 }
 
 function clipRect(ctx: CanvasRenderingContext2D, r: BlobRegion) {
@@ -210,12 +230,11 @@ function boxEffectsActive(e: Settings['effect']): boolean {
 
 function drawEffects(
   ctx: CanvasRenderingContext2D,
-  source: Source,
+  pixels: Pixels,
   r: BlobRegion,
   s: Settings,
   u: number,
   backgroundChanged: boolean,
-  effectScale: number,
 ) {
   const { zoom, mono, invert: inv, blur, mosaic, tint, tintColor } = s.effect
   const cell = (mosaic > 0 ? mosaic : blur) * u
@@ -241,7 +260,7 @@ function drawEffects(
     if (sctx) {
       sctx.imageSmoothingQuality = 'high'
       // 格子にそろえて広げた範囲に対応する元画像の範囲。ズーム中は箱の中心を基準に 1/zoom に縮める
-      sctx.drawImage(source, sx + (x0 - r.x) / z, sy + (y0 - r.y) / z, (w * cell) / z, (h * cell) / z, 0, 0, w, h)
+      drawSource(sctx, pixels, sx + (x0 - r.x) / z, sy + (y0 - r.y) / z, (w * cell) / z, (h * cell) / z, 0, 0, w, h)
       // 縮めた画像に掛けるので、画素が少なく速い。1画素が cell 分なので、RGB shift もマス単位でずれる
       if (pixel) processPixels(sctx, w, h, s.effect, (s.effect.rgbShift * u) / cell)
       ctx.imageSmoothingEnabled = mosaic <= 0
@@ -250,17 +269,21 @@ function drawEffects(
     }
   } else {
     // 入れ子の箱では、外側の箱で処理済みの画素に重ねがけしないよう、元画像から描き直して処理する
-    // 画素ごとの処理は大きな画像だと箱1つで数百 ms かかる。effectScale で縮めた画像に掛けてから引き伸ばす
-    const sctx = pixel ? scratchContext(Math.max(1, Math.ceil(r.w * effectScale)), Math.max(1, Math.ceil(r.h * effectScale))) : null
+    // 画素ごとの処理は大きな画像だと箱1つで数百 ms かかる。縮めた画像から読むときは、その解像度のまま処理してから引き伸ばす
+    const k = pixels.scale
+    const sctx = pixel ? scratchContext(Math.max(1, Math.ceil(r.w * k)), Math.max(1, Math.ceil(r.h * k))) : null
     if (sctx) {
       const { width: w, height: h } = sctx.canvas
+      // 読む画像と同じ解像度で処理するので、zoom しなければほぼ等倍で写すだけになる。
+      // そのときに 'high' の補間を掛けると、画素の処理より時間がかかった(Chrome)ので、拡大するときだけ補間する
+      sctx.imageSmoothingEnabled = zoom > 1
       sctx.imageSmoothingQuality = 'high'
-      sctx.drawImage(source, sx, sy, sw, sh, 0, 0, w, h)
+      drawSource(sctx, pixels, sx, sy, sw, sh, 0, 0, w, h)
       processPixels(sctx, w, h, s.effect, (s.effect.rgbShift * u * w) / r.w)
       ctx.imageSmoothingQuality = 'high'
       ctx.drawImage(sctx.canvas, r.x, r.y, r.w, r.h)
     } else if (zoom > 1 || backgroundChanged) {
-      ctx.drawImage(source, sx, sy, sw, sh, r.x, r.y, r.w, r.h)
+      drawSource(ctx, pixels, sx, sy, sw, sh, r.x, r.y, r.w, r.h)
     }
   }
   if (mono) desaturate(ctx, r.x, r.y, r.w, r.h)
