@@ -11,6 +11,12 @@ updates:
     # (セキュリティ更新にはこの待ちはかからない)
     cooldown:
       default-days: 7
+    # typescript-eslint 8 の peerDependencies が typescript <6.1.0 で、TypeScript 7 に上げると依存が解決できず更新が失敗する。
+    # typescript-eslint が 7 に対応したら外す
+    ignore:
+      - dependency-name: typescript
+        update-types:
+          - version-update:semver-major
     groups:
       # minor と patch は互換のはずなので、まとめて1つの PR にする
       minor-and-patch:
