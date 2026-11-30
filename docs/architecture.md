@@ -29,6 +29,7 @@ image (ImageBitmap; image.ts shrinks it if the device cannot draw it on a canvas
 ```
 
 - `App.tsx` re-runs detection only when `settings.detect` changes (compared as a JSON string) or the image changes, after an 80 ms debounce. Every other change only redraws.
+- The preview redraws in `requestAnimationFrame`, and a newer change cancels the pending frame. Sliders fire a change on every pointer move, and drawing each one made input pile up behind slow redraws on phones; now there is at most one redraw per frame, always with the latest settings. In development the status line also shows the time of the last redraw.
 - `detector.ts` gives each request an id and drops results that are not the latest, so a slow old result never overwrites a newer one.
 - `App.tsx` keeps the image a result belongs to and ignores results for a previous image.
 
