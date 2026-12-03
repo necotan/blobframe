@@ -27,10 +27,11 @@
 ## 機能
 画像を開くと、領域を見つけて四角で囲みます。見た目はすべて設定パネルから変えられ、スライダーを動かすとその場で描き直されます。
 
-- **検出**: 2つの方式から選べます。
+- **検出**: 3つの方式から選べます。
   - しきい値: 明るい(または暗い)領域を複数段階の輝度で探すので、大小の四角が混ざります。
   - Quadtree: 細かい部分ほど画像を小さく分割するので、輪郭や模様の周りに四角が集まります。
-  - どちらも四角の最小・最大サイズ、最大個数、ぼかし、余白を調整できます。画像の端から指定した幅には四角を出さないようにでき、大きな四角に重なる小さな四角を消すこともできます。
+  - 色: 選んだ色の領域を探します(赤いものだけ、など)。色相の幅と、彩度と明るさの下限を調整できます。
+  - どの方式でも四角の最小・最大サイズ、最大個数、ぼかし、余白を調整できます。画像の端から指定した幅には四角を出さないようにでき、大きな四角に重なる小さな四角を消すこともできます。
 - **四角**: 実線、破線、角だけの枠線と、全面またはメッシュの塗り。
 - **四角の中**: ズーム、ぼかし、モザイク、ポスタライズ、2値化、サーモ風の配色、色ずれ、モノクロ、色付け、色反転を組み合わせられます。四角の外は、暗くする、モノクロにする、周辺減光、粒状のノイズ、走査線、方眼を加えられます。
 - **接続線**: 四角を近い順に1本につなぐか、近いもの同士をつなぐか、最小全域木やドロネー三角形分割でつなぐか、指定した距離以内のものをすべてつなぐか、画像の下・中央・上から各四角へ線を引きます(スナップライン)。直線か曲線、実線か破線を選べます。線を四角の枠で止めることもできます。
@@ -101,7 +102,7 @@ git config core.hooksPath .githooks
 - **設定パネル**: [Tweakpane](https://tweakpane.github.io/docs/)
 - **アイコン**: [Lucide](https://lucide.dev/)(ISC ライセンス)
 - **フォント**: [Roboto Mono](https://fonts.google.com/specimen/Roboto+Mono)([Fontsource](https://fontsource.org/) 経由、SIL OFL 1.1)
-- **検出**: Web Worker 上の独自実装(しきい値と連結成分ラベリング、積分画像による Quadtree)
+- **検出**: Web Worker 上の独自実装(しきい値と連結成分ラベリング、積分画像による Quadtree、HSV の色範囲)
 - **描画**: Canvas 2D
 - **ホスティング**: [Vercel](https://vercel.com/)
 
@@ -119,7 +120,7 @@ git config core.hooksPath .githooks
 │       ├── shareLink.ts   # 設定を入れた共有リンク(URL のハッシュ)
 │       ├── exportSettings.ts # 書き出しの形式、品質、倍率
 │       ├── image.ts       # 画像の読み込み、端末で扱えない大きさの画像の縮小
-│       ├── detect/        # detector.ts(メインスレッド側)、detect.worker.ts、threshold.ts、quadtree.ts、common.ts
+│       ├── detect/        # detector.ts(メインスレッド側)、detect.worker.ts、threshold.ts、quadtree.ts、color.ts、common.ts
 │       └── render/        # render.ts(レイヤー描画)、connections.ts(線の組み合わせ)、lineEnds.ts(線の端の切り取り)、label.ts(ラベルのテンプレート)
 ├── docs/                  # 設計ドキュメント(requirements、architecture、settings)
 ├── .githooks/             # pre-commit、commit-msg

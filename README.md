@@ -27,10 +27,11 @@ Try it right away in your browser, no setup needed.
 ## Features
 Open an image, and blobframe finds regions and frames them. Every part of the look can be changed from the settings panel, and the result is redrawn as you move a slider.
 
-- **Detection**: two methods.
+- **Detection**: three methods.
   - Threshold: bright (or dark) regions, found at several brightness levels, so large and small boxes mix.
   - Quadtree: the image is split into smaller cells where it has more detail, so boxes gather around edges and texture.
-  - Min and max box size, max count, blur, and padding are adjustable for both. An edge margin keeps boxes away from the image edges, and smaller boxes that overlap a larger one can be removed.
+  - Color: regions of a color you pick (for example only the red things), with a hue range and minimum saturation and brightness.
+  - Min and max box size, max count, blur, and padding are adjustable for all of them. An edge margin keeps boxes away from the image edges, and smaller boxes that overlap a larger one can be removed.
 - **Boxes**: solid, dashed, or corner-only outlines; solid or mesh fill.
 - **Inside the boxes**: zoom, blur, mosaic, posterize, threshold, thermal colors, RGB shift, monochrome, tint, invert, combined freely. The area outside can be dimmed, made monochrome, or given a vignette, grain, scanlines, or a grid.
 - **Lines**: connect boxes in a chain, to their nearest neighbors, as a minimum spanning tree, as a Delaunay triangulation, or to every box within a radius, or draw snaplines from the bottom, center, or top of the image to each box, with straight or curved, solid or dashed lines. Lines can stop at the box edge.
@@ -101,7 +102,7 @@ This project is built with the following technologies and open-source libraries.
 - **Settings panel**: [Tweakpane](https://tweakpane.github.io/docs/)
 - **Icons**: [Lucide](https://lucide.dev/) (Licensed under ISC)
 - **Font**: [Roboto Mono](https://fonts.google.com/specimen/Roboto+Mono) via [Fontsource](https://fontsource.org/) (Licensed under SIL OFL 1.1)
-- **Detection**: own implementation in a Web Worker (threshold with connected-component labeling, quadtree with integral images)
+- **Detection**: own implementation in a Web Worker (threshold with connected-component labeling, quadtree with integral images, color range in HSV)
 - **Drawing**: Canvas 2D
 - **Hosting**: [Vercel](https://vercel.com/)
 
@@ -119,7 +120,7 @@ This project is built with the following technologies and open-source libraries.
 │       ├── shareLink.ts   # Settings in a share link (URL hash)
 │       ├── exportSettings.ts # Export format, quality, scale
 │       ├── image.ts       # Image loading, shrinking images too large for the device
-│       ├── detect/        # detector.ts (main thread), detect.worker.ts, threshold.ts, quadtree.ts, common.ts
+│       ├── detect/        # detector.ts (main thread), detect.worker.ts, threshold.ts, quadtree.ts, color.ts, common.ts
 │       └── render/        # render.ts (layers), connections.ts (line pairs), lineEnds.ts (line trimming), label.ts (label templates)
 ├── docs/                  # Design docs (requirements, architecture, settings)
 ├── .githooks/             # pre-commit, commit-msg

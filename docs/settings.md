@@ -61,14 +61,18 @@ The selected built-in preset is not stored. The panel finds it by comparing the 
 
 | Key | Type | Meaning |
 |---|---|---|
-| `method` | `threshold` / `quadtree` | Detection method. An unknown value is treated as `threshold`. |
+| `method` | `threshold` / `quadtree` / `color` | Detection method. An unknown value is treated as `threshold`. |
 | `target` | `bright` / `dark` | threshold: which side of the threshold forms regions. |
 | `thresholdMin`, `thresholdMax` | 0-255 | threshold: range split into `levels` steps. |
 | `levels` | 1-8 | threshold: number of steps. 1 uses `thresholdMin` only. |
 | `quadDetail` | 0-255 | quadtree: a cell is split while the standard deviation of its brightness is above this. Cells below half of it are not boxed. |
 | `quadMinDepth` | count | quadtree: cells split fewer times than this are not boxed. 1 split = half the image side. |
 | `quadDepth` | count | quadtree: maximum number of splits. |
-| `blur` | px of the processed image | Box blur radius before detection. |
+| `colorTarget` | `#rrggbb` | color: the color to find. Only its hue is used; a gray or unreadable color counts as red (hue 0). |
+| `colorHueRange` | degrees, 0-180 | color: a pixel matches when its hue is within this many degrees of `colorTarget`'s hue, on either side. |
+| `colorSatMin` | 0-255 | color: pixels with a lower HSV saturation are skipped. Gray pixels (no hue) never match. |
+| `colorValMin` | 0-255 | color: pixels with a lower HSV value (brightness) are skipped, since the hue of dark pixels is unstable. |
+| `blur` | px of the processed image | Box blur radius before detection. color blurs the mask of matching pixels and cuts it at half. |
 | `processSize` | px | Long side of the downscaled copy used for detection. |
 | `minSize`, `maxSize` | source px | Both box width and height must be within this range. quadtree also stops splitting when a cell would get smaller than `minSize`. |
 | `maxCount` | count | Largest regions kept, after merging for threshold and removing overlaps. |

@@ -127,3 +127,61 @@ function intersection(a: BlobRegion, b: BlobRegion): number {
   const iy = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y))
   return ix * iy
 }
+
+type Component = { minX: number; minY: number; maxX: number; maxY: number; count: number; lumSum: number }
+
+/** mask が 1 の画素を4近傍でつなぎ、塊ごとの外接矩形、画素数、img の明るさの合計を返す */
+export function connectedComponents(img: GrayImage, mask: Uint8Array): Component[] {
+  const { width: w, height: h } = img
+  const labels = new Int32Array(w * h)
+  const parent: number[] = [0]
+  const find = (a: number): number => {
+    while (parent[a] !== a) {
+      parent[a] = parent[parent[a]!]!
+      a = parent[a]!
+    }
+    return a
+  }
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x
+      if (!mask[i]) continue
+      const left = x > 0 ? labels[i - 1]! : 0
+      const up = y > 0 ? labels[i - w]! : 0
+      if (left && up) {
+        const a = find(left)
+        const b = find(up)
+        labels[i] = Math.min(a, b)
+        if (a !== b) parent[Math.max(a, b)] = Math.min(a, b)
+      } else if (left || up) {
+        labels[i] = left || up
+      } else {
+        labels[i] = parent.length
+        parent.push(parent.length)
+      }
+    }
+  }
+
+  const components = new Map<number, Component>()
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x
+      if (!labels[i]) continue
+      const root = find(labels[i]!)
+      const c = components.get(root)
+      const lum = img.data[i]!
+      if (c) {
+        if (x < c.minX) c.minX = x
+        if (x > c.maxX) c.maxX = x
+        if (y < c.minY) c.minY = y
+        if (y > c.maxY) c.maxY = y
+        c.count++
+        c.lumSum += lum
+      } else {
+        components.set(root, { minX: x, minY: y, maxX: x, maxY: y, count: 1, lumSum: lum })
+      }
+    }
+  }
+  return [...components.values()]
+}

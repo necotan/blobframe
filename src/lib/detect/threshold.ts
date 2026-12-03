@@ -1,63 +1,6 @@
 import type { DetectSettings } from '../settings'
 import type { BlobRegion } from '../types'
-import { boxBlur, iou, pickRegions, toRegion, type GrayImage, type SourceFrame } from './common'
-
-type Component = { minX: number; minY: number; maxX: number; maxY: number; count: number; lumSum: number }
-
-function connectedComponents(img: GrayImage, mask: Uint8Array): Component[] {
-  const { width: w, height: h } = img
-  const labels = new Int32Array(w * h)
-  const parent: number[] = [0]
-  const find = (a: number): number => {
-    while (parent[a] !== a) {
-      parent[a] = parent[parent[a]!]!
-      a = parent[a]!
-    }
-    return a
-  }
-
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const i = y * w + x
-      if (!mask[i]) continue
-      const left = x > 0 ? labels[i - 1]! : 0
-      const up = y > 0 ? labels[i - w]! : 0
-      if (left && up) {
-        const a = find(left)
-        const b = find(up)
-        labels[i] = Math.min(a, b)
-        if (a !== b) parent[Math.max(a, b)] = Math.min(a, b)
-      } else if (left || up) {
-        labels[i] = left || up
-      } else {
-        labels[i] = parent.length
-        parent.push(parent.length)
-      }
-    }
-  }
-
-  const components = new Map<number, Component>()
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const i = y * w + x
-      if (!labels[i]) continue
-      const root = find(labels[i]!)
-      const c = components.get(root)
-      const lum = img.data[i]!
-      if (c) {
-        if (x < c.minX) c.minX = x
-        if (x > c.maxX) c.maxX = x
-        if (y < c.minY) c.minY = y
-        if (y > c.maxY) c.maxY = y
-        c.count++
-        c.lumSum += lum
-      } else {
-        components.set(root, { minX: x, minY: y, maxX: x, maxY: y, count: 1, lumSum: lum })
-      }
-    }
-  }
-  return [...components.values()]
-}
+import { boxBlur, connectedComponents, iou, pickRegions, toRegion, type GrayImage, type SourceFrame } from './common'
 
 function sameCenter(a: BlobRegion, b: BlobRegion): boolean {
   const limit = 0.15 * Math.max(a.w, a.h, b.w, b.h)
@@ -87,4 +30,4 @@ export function detectThreshold(gray: GrayImage, src: SourceFrame, s: DetectSett
   // 重なりが大きいか、中心がほぼ同じ箱は1つにまとめ、段階ごとに分かれた別の領域だけを残す
   return pickRegions(candidates, s, (p, c) => iou(p, c) >= 0.85 || sameCenter(p, c))
 }
-
+

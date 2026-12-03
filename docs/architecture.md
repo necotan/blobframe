@@ -22,7 +22,7 @@ Possible later additions: OpenCV.js loaded on demand for heavy methods (about 10
 ```
 image (ImageBitmap; image.ts shrinks it if the device cannot draw it on a canvas)
   -> detector.ts: downscale to processSize on the main thread
-  -> detect.worker.ts: grayscale -> blur -> method (threshold.ts or quadtree.ts) -> size filter, max count
+  -> detect.worker.ts: grayscale -> blur -> method (threshold.ts, quadtree.ts, or color.ts; color.ts reads RGBA and blurs its mask instead) -> size filter, max count
   -> BlobRegion[] in source pixels
   -> render.ts: draw layers onto the preview canvas (long side at most 2048 px)
   -> export: redraw with render() from the full-size source onto a new canvas at the export scale (without the background for a transparent PNG), as JPEG / PNG / WebP

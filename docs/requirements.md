@@ -8,7 +8,7 @@ What blobframe does and what is planned. How the code is organized is in `docs/a
 |---|---|---|
 | Region | `BlobRegion` | One detected area: bounding box, center, pixel count, mean luminance. Named `BlobRegion` because `Blob` is a DOM type. |
 | Detection | `lib/detect/` | Turning an image into `BlobRegion[]`. |
-| Detection method | `DetectSettings.method` | The algorithm used for detection: `threshold` or `quadtree`. |
+| Detection method | `DetectSettings.method` | The algorithm used for detection: `threshold`, `quadtree`, or `color`. |
 | Level | `DetectSettings.levels` | One threshold step. Several levels give nested boxes of different sizes. |
 | Depth | `DetectSettings.quadDepth`, `quadMinDepth` | How many times a quadtree cell was split. Each split halves the side. |
 | Detail | `DetectSettings.quadDetail` | Standard deviation of brightness inside a quadtree cell. |
@@ -36,6 +36,9 @@ What blobframe does and what is planned. How the code is organized is in `docs/a
   - Parameters: detail, min depth, max depth.
   - Only cells with at least half the detail limit become boxes, so flat areas stay empty. Cells larger than min depth are skipped.
   - `minSize` also stops splitting, so detailed areas are not lost as boxes too small to keep.
+- Detection, color: pixels whose hue is near a picked color, with enough saturation and brightness, joined with connected-component labeling.
+  - Parameters: color (only its hue is used), hue range, min saturation, min brightness.
+  - Blur is applied to the mask of matching pixels, which is then cut at half, so small holes close and single stray pixels drop out.
 - Shared detection parameters: blur, processing resolution, min and max box size, max count, max overlap (drop smaller boxes that overlap a larger one by more than this share), padding, edge margin (no boxes within this distance of the image edges).
 - Background (outside the boxes only, in this order): monochrome, dim, noise, scanlines, grid, vignette.
 - In-box effects, applied in this order and combinable: zoom, blur or mosaic (mosaic wins when both are set; mosaic cells align to one grid over the whole image), posterize, threshold, thermal color map, RGB shift, monochrome, tint (keeps brightness, replaces hue and saturation), invert.
@@ -54,7 +57,7 @@ What blobframe does and what is planned. How the code is organized is in `docs/a
 
 ### Phase 2: more methods and styles
 
-- Detection methods: adaptive threshold, color range (HSV), edges and contours (Sobel, Canny), scale-space blobs (LoG, DoG), feature-point clusters (FAST), seeded random weighted by brightness.
+- Detection methods: adaptive threshold, edges and contours (Sobel, Canny), scale-space blobs (LoG, DoG), feature-point clusters (FAST), seeded random weighted by brightness.
 - Detection options: aspect ratio limit, sort order (area, brightness, position).
 - In-box effects: edge; a random effect per box.
 - Fill: hatching, dots, scanlines; blend mode.

@@ -1,5 +1,5 @@
 export type DetectSettings = {
-  method: 'threshold' | 'quadtree'
+  method: 'threshold' | 'quadtree' | 'color'
   target: 'bright' | 'dark'
   thresholdMin: number
   thresholdMax: number
@@ -11,6 +11,14 @@ export type DetectSettings = {
   quadDepth: number
   /** quadtree: これより分割回数の少ない(大きい)セルは箱にしない。1回分割すると辺の長さは画像の 1/2 */
   quadMinDepth: number
+  /** color: 狙う色。使うのは色相だけで、彩度と明るさは colorSatMin と colorValMin で決める */
+  colorTarget: string
+  /** color: colorTarget の色相から前後この角度(0-180 度)までを同じ色とみなす */
+  colorHueRange: number
+  /** color: HSV の彩度(0-255)がこれ未満の画素は拾わない。灰色や白っぽい部分を外す */
+  colorSatMin: number
+  /** color: HSV の明るさ(0-255)がこれ未満の画素は拾わない。暗い部分は色相が不安定なため */
+  colorValMin: number
   blur: number
   /** 検出時の長辺ピクセル数。元画像はこのサイズに縮小して処理する */
   processSize: number
@@ -126,6 +134,10 @@ export const DEFAULT_SETTINGS: Settings = {
     quadDetail: 20,
     quadDepth: 6,
     quadMinDepth: 2,
+    colorTarget: '#ff3b3b',
+    colorHueRange: 20,
+    colorSatMin: 100,
+    colorValMin: 60,
     blur: 2,
     processSize: 480,
     minSize: 20,
