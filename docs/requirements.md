@@ -46,7 +46,7 @@ What blobframe does and what is planned. How the code is organized is in `docs/a
 - Label: template (`{x:03}` style placeholders), coordinates in pixels or 0-100, position, overlap handling (allow, move to a free position, or move and hide when none is free), font size, colors, background band.
 - Output: JPEG (default), PNG, or WebP; quality for JPEG and WebP; scale 0.1-2 of the source resolution, redrawn at that size so lines and labels stay sharp; optionally without the photo as a transparent PNG overlay for compositing, with or without the box effects. Export settings are kept in the browser apart from the look settings, so presets do not change them.
 - Presets: seventeen built-in looks (Default, Classic, Tracker, Quadtree Mesh, Minimal, Invert, Blueprint, Hacker, ESP, Aimbot, Censor, Heat, Frosted, Constellation, Network, Radar, Clean). Applying one replaces all settings, detection included. The list shows Custom when the settings match no preset.
-- Settings: saved automatically in the browser; saved and loaded as JSON files. Choosing the Default preset resets to defaults.
+- Settings: saved automatically in the browser; saved and loaded as JSON files; shared as a link that carries the settings in the URL hash (Copy link in the Preset folder). Choosing the Default preset resets to defaults.
 - UI text is English.
 - Layout: works on PC, tablets, and smartphones in both orientations, with touch-sized controls on touch devices. Images too large for the device canvas (iOS Safari) are shrunk on load.
 
@@ -61,7 +61,7 @@ What blobframe does and what is planned. How the code is organized is in `docs/a
 - Lines: random; elbow and arc shapes.
 - Marker: crosshair.
 - Label: more values (color hex, score), more positions.
-- Presets: a named list stored in the browser, shareable by URL.
+- Presets: a named list stored in the browser.
 - Layer order: let users reorder fill, lines, stroke, markers, and labels.
 - UI text in Japanese and English.
 
