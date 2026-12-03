@@ -127,7 +127,7 @@ export function ControlPane(props: Props) {
     })
 
     const d = pane.addFolder({ title: 'Detect' })
-    d.addBinding(params.detect, 'method', { options: { Threshold: 'threshold', Quadtree: 'quadtree' } })
+    d.addBinding(params.detect, 'method', { options: { Threshold: 'threshold', Quadtree: 'quadtree', Color: 'color' } })
     const thresholdBindings = [
       d.addBinding(params.detect, 'target', { options: { Bright: 'bright', Dark: 'dark' } }),
       d.addBinding(params.detect, 'thresholdMin', { label: 'threshold min', min: 0, max: 255, step: 1 }),
@@ -138,6 +138,12 @@ export function ControlPane(props: Props) {
       d.addBinding(params.detect, 'quadDetail', { label: 'detail', min: 1, max: 80, step: 1 }),
       d.addBinding(params.detect, 'quadMinDepth', { label: 'min depth', min: 1, max: 10, step: 1 }),
       d.addBinding(params.detect, 'quadDepth', { label: 'max depth', min: 1, max: 10, step: 1 }),
+    ]
+    const colorBindings = [
+      d.addBinding(params.detect, 'colorTarget', { label: 'color' }),
+      d.addBinding(params.detect, 'colorHueRange', { label: 'hue range', min: 1, max: 180, step: 1 }),
+      d.addBinding(params.detect, 'colorSatMin', { label: 'min saturation', min: 0, max: 255, step: 1 }),
+      d.addBinding(params.detect, 'colorValMin', { label: 'min brightness', min: 0, max: 255, step: 1 }),
     ]
     d.addBinding(params.detect, 'blur', { min: 0, max: 10, step: 1 })
     d.addBinding(params.detect, 'processSize', { label: 'resolution', min: 128, max: 1024, step: 32 })
@@ -239,8 +245,10 @@ export function ControlPane(props: Props) {
       quality.hidden = !exportParams.background || exportParams.format === 'png'
       boxEffects.hidden = exportParams.background
       // 未知の method は Worker が threshold として扱うので、それに合わせる
-      for (const b of thresholdBindings) b.hidden = params.detect.method === 'quadtree'
-      for (const b of quadtreeBindings) b.hidden = params.detect.method !== 'quadtree'
+      const method = params.detect.method
+      for (const b of thresholdBindings) b.hidden = method === 'quadtree' || method === 'color'
+      for (const b of quadtreeBindings) b.hidden = method !== 'quadtree'
+      for (const b of colorBindings) b.hidden = method !== 'color'
       tintColor.hidden = params.effect.tint <= 0
       meshSpacing.hidden = params.fill.mode !== 'mesh'
       meshWidth.hidden = params.fill.mode !== 'mesh'

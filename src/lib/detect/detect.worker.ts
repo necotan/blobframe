@@ -1,5 +1,6 @@
 import type { DetectSettings } from '../settings'
 import type { BlobRegion } from '../types'
+import { detectColor } from './color'
 import { toGray } from './common'
 import { detectQuadtree } from './quadtree'
 import { detectThreshold } from './threshold'
@@ -21,6 +22,11 @@ self.onmessage = (e: MessageEvent<DetectRequest>) => {
   // 保存データや読み込んだプリセットの method は、文字列かどうかしか確かめていない。
   // 名前で関数を引くと、Map にして ?? で既定に戻しても CodeQL は undefined を呼びうると判定する(js/unvalidated-dynamic-method-call)。
   // 比べて選び、未知の method は threshold として扱う
-  const detect = settings.method === 'quadtree' ? detectQuadtree : detectThreshold
-  self.postMessage({ requestId, regions: detect(gray, src, settings) } satisfies DetectResponse)
+  const regions =
+    settings.method === 'quadtree'
+      ? detectQuadtree(gray, src, settings)
+      : settings.method === 'color'
+        ? detectColor(pixels.data, gray, src, settings)
+        : detectThreshold(gray, src, settings)
+  self.postMessage({ requestId, regions } satisfies DetectResponse)
 }
