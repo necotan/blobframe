@@ -7,6 +7,7 @@ import { loadMonoFont } from './lib/fonts'
 import { canvasFits, loadImage, previewOf, SAFE_CANVAS_PIXELS } from './lib/image'
 import { render } from './lib/render/render'
 import { DEFAULT_SETTINGS, mergeSettings, type Settings } from './lib/settings'
+import { readShareLink } from './lib/shareLink'
 import type { BlobRegion } from './lib/types'
 
 const STORAGE_KEY = 'blobframe:settings'
@@ -74,7 +75,7 @@ function closePicture(p: Picture | null) {
 }
 
 export default function App() {
-  const [initialSettings] = useState(loadSettings)
+  const [initialSettings, setInitialSettings] = useState(loadSettings)
   const [settings, setSettings] = useState(initialSettings)
   const [initialExport] = useState(loadExportSettings)
   // 書き出しの設定は描画に使わないので、state にして再描画させない
@@ -156,6 +157,22 @@ export default function App() {
     setSettings(next)
     saveToStorage(STORAGE_KEY, next)
   }, [])
+
+  // 開いているタブに共有リンクを貼ったときは再読み込みされず hashchange だけが来るので、両方で読む
+  useEffect(() => {
+    const applyShareLink = async () => {
+      const shared = await readShareLink(location.hash)
+      if (!shared) return
+      // ハッシュを残すと、再読み込みのたびに編集した設定がリンクの設定に戻る
+      history.replaceState(null, '', location.pathname + location.search)
+      // パネルは initial が変わると作り直されて、その値を表示する
+      setInitialSettings(shared)
+      handleSettingsChange(shared)
+    }
+    applyShareLink()
+    window.addEventListener('hashchange', applyShareLink)
+    return () => window.removeEventListener('hashchange', applyShareLink)
+  }, [handleSettingsChange])
 
   const handleExportChange = useCallback((next: ExportSettings) => {
     exportSettingsRef.current = next

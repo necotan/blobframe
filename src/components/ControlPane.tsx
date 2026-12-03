@@ -4,12 +4,14 @@ import { downloadBlob, pickFile, timestamp } from '../lib/download'
 import type { ExportSettings } from '../lib/exportSettings'
 import { PRESETS, matchPreset } from '../lib/presets'
 import { DEFAULT_SETTINGS, cloneSettings, mergeSettings, type Settings } from '../lib/settings'
+import { copyShareLink } from '../lib/shareLink'
 import { DropdownPlugin } from './pane/dropdownPlugin'
 import { replaceFolderMarks } from './pane/folderIcons'
 import './pane/pane.css'
 
 const CUSTOM = 'custom'
 const EXPORT_TITLE = 'Export image'
+const COPY_LINK_TITLE = 'Copy link'
 const PRESET_OPTIONS = Object.fromEntries([...PRESETS.map((p) => [p.name, p.id]), ['Custom', CUSTOM]])
 
 type Props = {
@@ -110,6 +112,18 @@ export function ControlPane(props: Props) {
       } catch {
         // 壊れた JSON は読み込まずに今の設定を保つ
       }
+    })
+    const copyLinkButton = presetFolder.addButton({ title: COPY_LINK_TITLE })
+    let copyLinkTimer = 0
+    copyLinkButton.on('click', async () => {
+      clearTimeout(copyLinkTimer)
+      try {
+        await copyShareLink(cloneSettings(params))
+        copyLinkButton.title = 'Copied'
+      } catch {
+        copyLinkButton.title = 'Could not copy'
+      }
+      copyLinkTimer = window.setTimeout(() => (copyLinkButton.title = COPY_LINK_TITLE), 1500)
     })
 
     const d = pane.addFolder({ title: 'Detect' })
@@ -257,6 +271,7 @@ export function ControlPane(props: Props) {
     })
 
     return () => {
+      clearTimeout(copyLinkTimer)
       exportButtonRef.current = null
       pane.dispose()
     }

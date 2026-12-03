@@ -8,8 +8,11 @@ The `Settings` object (`src/lib/settings.ts`) is the app state, what is saved in
 |---|---|---|
 | `localStorage` | `blobframe:settings` | `App.tsx`, on every change |
 | Preset file | `blobframe-preset-<timestamp>.json` | Save file button in the Preset folder of `ControlPane.tsx` |
+| Share link | URL hash `#s=1.<data>` | Copy link button in the Preset folder of `ControlPane.tsx` |
 
-Both are plain `JSON.stringify(settings)` with no version field.
+The first two are plain `JSON.stringify(settings)` with no version field.
+
+A share link holds the whole `Settings`, not the difference from `DEFAULT_SETTINGS`, so a shared look does not change when a default changes later. `<data>` is the JSON compressed with `deflate-raw` and written in base64url; `1.` is the format version, so a later format can be told apart from links already shared. `App.tsx` reads the hash on load and on `hashchange` (a link pasted into an open tab does not reload the page), applies it with `mergeSettings`, saves it to `localStorage`, and removes the hash so a reload does not undo later edits. A broken link, or data over 64 KB after decompression, is ignored. Links cannot be updated once shared, so treat the loading rules below as binding for them too.
 
 Export settings are not part of `Settings`: presets would otherwise change the export format, and changing the format would make the preset list show Custom. They are stored separately and are not in preset files.
 
