@@ -1,6 +1,6 @@
 import type { DetectSettings } from '../settings'
 import type { BlobRegion } from '../types'
-import { boxBlur, connectedComponents, iou, pickRegions, toRegion, type GrayImage, type SourceFrame } from './common'
+import { boxBlur, connectedComponents, iou, pickRegions, toRegion, type GrayImage, type SourceFrame } from './common.ts'
 
 function sameCenter(a: BlobRegion, b: BlobRegion): boolean {
   const limit = 0.15 * Math.max(a.w, a.h, b.w, b.h)

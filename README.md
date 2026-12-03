@@ -80,13 +80,14 @@ No server or database is needed.
 - `npm run preview`: serve the build locally
 - `npm run lint`: ESLint (warnings fail too)
 - `npm run typecheck`: type check only
+- `npm test`: unit tests for detection (`node --test`)
 
 ### Git Hooks (for committing changes)
 If you plan to commit, enable the hooks in `.githooks/` once per clone:
 ```bash
 git config core.hooksPath .githooks
 ```
-`pre-commit` runs `npm run lint` and `npm run typecheck`, and `commit-msg` checks the format of the first line. This is not needed just to run the app.
+`pre-commit` runs `npm run lint`, `npm run typecheck`, and `npm test`, and `commit-msg` checks the format of the first line. This is not needed just to run the app.
 
 ### Design Docs
 - [docs/requirements.md](docs/requirements.md): features, roadmap, non-goals
