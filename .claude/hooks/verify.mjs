@@ -1,4 +1,4 @@
-// Stop フック: 作業ツリーに変更があるときだけ lint と型チェックを走らせ、失敗したら Claude に差し戻す
+// Stop フック: 作業ツリーに変更があるときだけ lint、型チェック、テストを走らせ、失敗したら Claude に差し戻す
 import { execSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { existsSync, readFileSync, writeFileSync } from "node:fs"
@@ -35,9 +35,10 @@ if (existsSync(stampPath) && readFileSync(stampPath, "utf8") === stamp) process.
 try {
   run("npm run lint")
   run("npm run typecheck")
+  run("npm test")
 } catch (e) {
   const out = `${e.stdout ?? ""}${e.stderr ?? ""}`.trim().split("\n").slice(-60).join("\n")
-  process.stderr.write(`lint または型チェックが失敗しました。修正してください。\n${out}\n`)
+  process.stderr.write(`lint、型チェック、テストのどれかが失敗しました。修正してください。\n${out}\n`)
   process.exit(2)
 }
 writeFileSync(stampPath, stamp)

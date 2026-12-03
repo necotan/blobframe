@@ -80,13 +80,14 @@
 - `npm run preview`: ビルド結果をローカルで配信
 - `npm run lint`: ESLint(警告も失敗扱い)
 - `npm run typecheck`: 型チェックのみ
+- `npm test`: 検出のユニットテスト(`node --test`)
 
 ### Git フック(変更をコミットする場合)
 コミットする場合は、クローンごとに1回 `.githooks/` のフックを有効にしてください。
 ```bash
 git config core.hooksPath .githooks
 ```
-`pre-commit` は `npm run lint` と `npm run typecheck` を実行し、`commit-msg` は1行目の書式を確認します。アプリを動かすだけなら不要です。
+`pre-commit` は `npm run lint`、`npm run typecheck`、`npm test` を実行し、`commit-msg` は1行目の書式を確認します。アプリを動かすだけなら不要です。
 
 ### 設計ドキュメント
 - [docs/requirements.md](docs/requirements.md): 機能、今後の予定、やらないこと

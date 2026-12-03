@@ -1,6 +1,6 @@
 import type { DetectSettings } from '../settings'
 import type { BlobRegion } from '../types'
-import { boxBlur, pickRegions, toRegion, type GrayImage, type SourceFrame } from './common'
+import { boxBlur, pickRegions, toRegion, type GrayImage, type SourceFrame } from './common.ts'
 
 // 分割しきれなかった平らなセルまで返すと画像全体が箱で埋まるので、
 // 分割の基準の半分以上の細かさがあるセルだけを残し、細部の周りに大小の箱が集まるようにする

@@ -1,6 +1,6 @@
 import type { DetectSettings } from '../settings'
 import type { BlobRegion } from '../types'
-import { boxBlur, connectedComponents, pickRegions, toRegion, type GrayImage, type SourceFrame } from './common'
+import { boxBlur, connectedComponents, pickRegions, toRegion, type GrayImage, type SourceFrame } from './common.ts'
 
 /**
  * 色相が colorTarget に近く、彩度と明るさが下限以上の画素を領域として検出し、面積の大きい順に返す。

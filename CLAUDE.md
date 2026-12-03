@@ -25,12 +25,13 @@ blobframe: a browser tool that detects regions (blobs) in an image and draws box
 
 - `npm run dev` / `npm run build` / `npm run preview`
 - `npm run lint`: ESLint (warnings fail too)
-- `npm run typecheck`: type check
-- There is no test suite.
+- `npm run typecheck`: type check, including the tests (`tsconfig.test.json`)
+- `npm test`: unit tests (`src/**/*.test.ts`) with `node --test`. Node runs the `.ts` files directly, so a module under test must import other modules' code with the `.ts` extension (`./common.ts`); `import type` needs no extension. Only pure functions are tested (detection); drawing and the UI are checked in the browser.
 
 ## After every change
 
-- Run `npm run lint` and `npm run typecheck`; the git `pre-commit` hook runs both.
+- Run `npm run lint`, `npm run typecheck`, and `npm test`; the git `pre-commit` hook runs all three.
+- When changing detection, add or update a test in `src/lib/detect/` with a small synthetic image (`testUtils.ts`).
 - For UI changes, check PC, smartphone (portrait and landscape), and tablet layouts, with touch emulation on for touch devices. The layout rules are in `docs/architecture.md` (Layout).
 - When changing detection or drawing, check the result with a real image, not only the type check.
 - When adding, renaming, or removing a settings key, follow `docs/settings.md`; saved settings and preset files depend on the key names.
@@ -45,8 +46,8 @@ blobframe: a browser tool that detects regions (blobs) in an image and draws box
 - `src/lib/settings.ts`: `Settings` type, defaults, and `mergeSettings` for saved JSON. `src/lib/presets.ts`: built-in presets. `src/lib/exportSettings.ts`: export format, quality, and scale, stored apart from `Settings`. `src/lib/shareLink.ts`: settings in a share link (URL hash).
 - `src/lib/detect/`: detection. `detector.ts` (main thread side) downscales the image and talks to `detect.worker.ts`; methods (`threshold.ts`, `quadtree.ts`, `color.ts`) are pure functions; helpers shared by methods are in `common.ts`.
 - `src/lib/render/`: drawing. `render.ts` draws the layers; `connections.ts` picks line pairs; `label.ts` expands label templates.
-- `.githooks/`: `pre-commit` (lint, type check) and `commit-msg` (line 1 format). Enable once per clone: `git config core.hooksPath .githooks`.
-- `.claude/`: Claude Code settings (denied git commands) and the Stop hook that runs lint and type check. `settings.local.json` is personal and git-ignored.
+- `.githooks/`: `pre-commit` (lint, type check, tests) and `commit-msg` (line 1 format). Enable once per clone: `git config core.hooksPath .githooks`.
+- `.claude/`: Claude Code settings (denied git commands) and the Stop hook that runs lint, type check, and tests. `settings.local.json` is personal and git-ignored.
 - `docs/`: design docs tracked in git. Read the one for the area you change:
   - `requirements.md`: features, roadmap, non-goals
   - `architecture.md`: pipeline, coordinate systems, how to add a detection method or a style option
