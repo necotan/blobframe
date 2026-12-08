@@ -17,6 +17,11 @@ updates:
       - dependency-name: typescript
         update-types:
           - version-update:semver-major
+      # 型は実際に使う Node(24)とメジャー版をそろえる。型のほうが新しいと Node 24 に無い API も型チェックを通ってしまう。
+      # Node 本体を上げるときに外す
+      - dependency-name: "@types/node"
+        update-types:
+          - version-update:semver-major
     groups:
       # minor と patch は互換のはずなので、まとめて1つの PR にする
       minor-and-patch:
