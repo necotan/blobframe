@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Pane, type ButtonApi } from 'tweakpane'
 import { downloadBlob, pickFile, timestamp } from '../lib/download'
 import type { ExportSettings } from '../lib/exportSettings'
@@ -25,6 +26,8 @@ type Props = {
   /** 書き出しが終わるまでボタンを押せなくするので、終わったら解決する Promise を返すこと */
   onExportImage: () => Promise<void>
   canExport: boolean
+  /** File フォルダの上に出す行。スクロールしても上に残る。pane.css の bf-hd_* のクラスでパネルと同じ見た目になる。空なら行ごと出さない */
+  header?: ReactNode
 }
 
 export function ControlPane(props: Props) {
@@ -32,6 +35,13 @@ export function ControlPane(props: Props) {
   const propsRef = useRef(props)
   const exportButtonRef = useRef<ButtonApi | null>(null)
   const exportingRef = useRef(false)
+  // Tweakpane の色や行の高さの CSS 変数はパネルの要素に付いているので、行をその中に置いて使えるようにする。
+  // パネルを作り直したときは同じ要素を入れ直すので、中身は消えない
+  const [headerEl] = useState(() => {
+    const el = document.createElement('div')
+    el.className = 'bf-hd'
+    return el
+  })
 
   // パネルは一度だけ作り、最新のコールバックは ref 経由で呼ぶ
   useLayoutEffect(() => {
@@ -42,6 +52,7 @@ export function ControlPane(props: Props) {
   useEffect(() => {
     const params = cloneSettings(props.initial)
     const pane = new Pane({ container: containerRef.current! })
+    pane.element.insertBefore(headerEl, pane.element.querySelector('.tp-rotv_c'))
     pane.registerPlugin({ id: 'blobframe', plugins: [DropdownPlugin] })
     const emit = () => propsRef.current.onChange(cloneSettings(params))
 
@@ -283,7 +294,12 @@ export function ControlPane(props: Props) {
       exportButtonRef.current = null
       pane.dispose()
     }
-  }, [props.initial, props.initialExport])
+  }, [props.initial, props.initialExport, headerEl])
 
-  return <div ref={containerRef} />
+  return (
+    <>
+      <div ref={containerRef} />
+      {createPortal(props.header, headerEl)}
+    </>
+  )
 }

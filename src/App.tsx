@@ -37,9 +37,9 @@ function loadExportSettings(): ExportSettings {
   }
 }
 
-// ステータス行の値の前に付ける見出し。値より暗くして、区切りの記号の代わりにする
+// パネルの上の行で値の前に付ける見出し。値より暗くして、区切りの記号の代わりにする
 function StatusLabel({ children }: { children: string }) {
-  return <span className="text-neutral-600">{children} </span>
+  return <span className="bf-hd_l">{children} </span>
 }
 
 function saveToStorage(key: string, value: unknown) {
@@ -50,10 +50,10 @@ function saveToStorage(key: string, value: unknown) {
   }
 }
 
-// main の左右の余白 (p-4) を引いた幅で画像の高さを出し、上下の余白 (pt-4, pb-2) と画像の下の行の高さを足す。
+// main の左右の余白 (p-4) を引いた幅で画像の高さを出し、上下の余白を足す。
 // 高すぎるとパネルが使えないので画面の 60% までにする
 function stackHeight(image: { width: number; height: number }): string {
-  return `min(calc((100vw - 2rem) * ${image.height / image.width} + 1.5rem + var(--bar-height)), 60dvh)`
+  return `min(calc((100vw - 2rem) * ${image.height / image.width} + 2rem), 60dvh)`
 }
 
 // ラベルのテンプレートなどの入力欄では、キーを文字の入力と取り消しに使う
@@ -64,7 +64,7 @@ function isTyping(e: KeyboardEvent): boolean {
 // 色は付け足して上書きできない(Tailwind は書いた順ではなく CSS の順で決まる)ので、形と色を分ける
 // 横の文字に合わせて低く(28px)し、指で押せる範囲だけを上下に 8px ずつ広げて 44px にする。
 // 疑似要素は枠線の内側を基準に置かれるので、枠線の 1px を足す。
-// 広げた分はバーの上の余白と main の下の余白(どちらも 8px)に収まるので、画像やほかのボタンには重ならない
+// 広げた分はボタンの行の上の間隔と main の下の余白(どちらも 8px 以上)に収まるので、画像やほかの操作には重ならない
 const BAR_BUTTON_SHAPE =
   "relative min-h-7 rounded-md border px-3 after:absolute after:inset-x-0 after:-inset-y-[calc(0.5rem+1px)] after:content-['']"
 const BAR_BUTTON = `${BAR_BUTTON_SHAPE} border-neutral-700 hover:bg-neutral-800 disabled:opacity-40 disabled:hover:bg-transparent`
@@ -295,14 +295,10 @@ export default function App() {
     return () => window.removeEventListener('paste', onPaste)
   }, [loadFile])
 
-  const statusMessages = (
+  // Edit モードのバーではヒント文と並ぶので、見出しを暗くすると読みにくい。見出しを暗くするのはパネルの見出し行だけにする
+  const statusMessages = (dimLabels: boolean) => (
     <>
-      {edits.length > 0 && (
-        <span>
-          <StatusLabel>edits</StatusLabel>
-          {edits.length}
-        </span>
-      )}
+      {edits.length > 0 && <span>{dimLabels ? <StatusLabel>edits</StatusLabel> : 'edits '}{edits.length}</span>}
       {loading && <span>Loading...</span>}
       {error && <span className="text-red-400">Could not read this image</span>}
       {exportError && <span className="text-red-400">Could not export at this size</span>}
@@ -315,7 +311,7 @@ export default function App() {
     <div className="flex h-dvh flex-col bg-neutral-950 text-neutral-200 md:landscape:flex-row">
       <main
         style={image ? ({ '--stack-height': stackHeight(image) } as CSSProperties) : undefined}
-        className={`flex min-h-0 flex-col p-4 pb-2 [--bar-height:2.25rem] md:landscape:h-auto md:landscape:flex-1 ${image && !editMode ? 'h-(--stack-height) shrink-0' : 'flex-1'} ${dragging ? 'bg-neutral-900' : ''}`}
+        className={`flex min-h-0 flex-col p-4 md:landscape:h-auto md:landscape:flex-1 ${editMode ? 'flex-1 pb-2' : image ? 'h-(--stack-height) shrink-0' : 'flex-1'} ${dragging ? 'bg-neutral-900' : ''}`}
         onDragOver={(e) => {
           e.preventDefault()
           setDragging(true)
@@ -358,51 +354,27 @@ export default function App() {
             </div>
           )}
         </div>
-        {/* 画像に重ねず流れの中に置く。折り返して高くなっても、画像が縮むだけで重ならない */}
-        {image && (
-          <div
-            className={`flex min-h-(--bar-height) shrink-0 pt-2 font-mono text-xs text-neutral-400 ${editMode ? 'flex-col items-start gap-3' : 'flex-wrap items-center gap-x-3 gap-y-1'}`}
-          >
-            {editMode ? (
-              <>
-                <p className="flex flex-wrap gap-x-3">
-                  <span>
-                    <span className="pointer-coarse:hidden">Click a box to remove, drag to add</span>
-                    <span className="hidden pointer-coarse:inline">Tap a box to remove, drag to add</span>
-                  </span>
-                  {statusMessages}
-                </p>
-                <div className="flex gap-2">
-                  <button type="button" onClick={undoEdit} disabled={edits.length === 0} className={BAR_BUTTON}>
-                    Undo
-                  </button>
-                  <button type="button" onClick={clearEdits} disabled={edits.length === 0} className={BAR_BUTTON}>
-                    Clear
-                  </button>
-                  <button type="button" onClick={() => setEditing(false)} className={BAR_BUTTON_PRIMARY}>
-                    Done
-                  </button>
-                </div>
-              </>
-            ) : (
-              <>
-                <button type="button" onClick={() => setEditing(true)} className={BAR_BUTTON}>
-                  Edit
-                </button>
-                <p className="flex flex-wrap gap-x-3">
-                  <span>
-                    <StatusLabel>size</StatusLabel>
-                    {originalSize && `${originalSize.width}x${originalSize.height} -> `}
-                    {image.width}x{image.height}
-                  </span>
-                  <span>
-                    <StatusLabel>blobs</StatusLabel>
-                    {regions.length}
-                  </span>
-                  {statusMessages}
-                </p>
-              </>
-            )}
+        {/* パネルを隠している間だけ出す。画像に重ねず流れの中に置くので、折り返して高くなっても画像が縮むだけで重ならない */}
+        {editMode && (
+          <div className="flex shrink-0 flex-col items-center gap-3 pt-2 font-mono text-xs text-neutral-400">
+            <p className="flex flex-wrap justify-center gap-x-3">
+              <span>
+                <span className="pointer-coarse:hidden">Click a box to remove, drag to add</span>
+                <span className="hidden pointer-coarse:inline">Tap a box to remove, drag to add</span>
+              </span>
+              {statusMessages(false)}
+            </p>
+            <div className="flex gap-2">
+              <button type="button" onClick={undoEdit} disabled={edits.length === 0} className={BAR_BUTTON}>
+                Undo
+              </button>
+              <button type="button" onClick={clearEdits} disabled={edits.length === 0} className={BAR_BUTTON}>
+                Clear
+              </button>
+              <button type="button" onClick={() => setEditing(false)} className={BAR_BUTTON_PRIMARY}>
+                Done
+              </button>
+            </div>
           </div>
         )}
       </main>
@@ -418,6 +390,28 @@ export default function App() {
           onOpenImage={openImage}
           onExportImage={exportImage}
           canExport={image !== null}
+          // 画像の欄には画像だけを置く。パネルの上に残る行なので、設定を動かしながら blobs の数を見られる
+          header={
+            image && (
+              <>
+                <p className="flex flex-wrap gap-x-3">
+                  <span>
+                    <StatusLabel>size</StatusLabel>
+                    {originalSize && `${originalSize.width}x${originalSize.height} -> `}
+                    {image.width}x{image.height}
+                  </span>
+                  <span>
+                    <StatusLabel>blobs</StatusLabel>
+                    {regions.length}
+                  </span>
+                  {statusMessages(true)}
+                </p>
+                <button type="button" onClick={() => setEditing(true)} className="bf-hd_b">
+                  Edit
+                </button>
+              </>
+            )
+          }
         />
       </aside>
     </div>
