@@ -32,6 +32,7 @@ Open an image, and blobframe finds regions and frames them. Every part of the lo
   - Quadtree: the image is split into smaller cells where it has more detail, so boxes gather around edges and texture.
   - Color: regions of a color you pick (for example only the red things), with a hue range and minimum saturation and brightness.
   - Min and max box size, max count, blur, and padding are adjustable for all of them. An edge margin keeps boxes away from the image edges, and smaller boxes that overlap a larger one can be removed.
+  - Fix the result by hand: press **Edit** below the image, then click or tap a box to remove it, or drag on the image to add one. Edits stay when you change the detection settings.
 - **Boxes**: solid, dashed, or corner-only outlines; solid or mesh fill.
 - **Inside the boxes**: zoom, blur, mosaic, posterize, threshold, thermal colors, RGB shift, monochrome, tint, invert, combined freely. The area outside can be dimmed, made monochrome, or given a vignette, grain, scanlines, or a grid.
 - **Lines**: connect boxes in a chain, to their nearest neighbors, as a minimum spanning tree, as a Delaunay triangulation, or to every box within a radius, or draw snaplines from the bottom, center, or top of the image to each box, with straight or curved, solid or dashed lines. Lines can stop at the box edge.
@@ -46,7 +47,7 @@ Images only for now; video support is planned. See [docs/requirements.md](docs/r
 ## Usage
 1. Drop an image on the page, paste one, or click **Open image**.
 2. Pick a look in the **Preset** folder.
-3. Adjust detection in the **Detect** folder until the boxes land where you want.
+3. Adjust detection in the **Detect** folder until the boxes land where you want. To fix single boxes, press **Edit** below the image (or the E key): click or tap stray boxes to remove them, drag on the image to add missing ones, and press **Done** (or Esc). **Undo** (Ctrl+Z) and **Clear** are next to it.
 4. Change the look in the other folders (Box effect, Fill, Stroke, Lines, Marker, Label, Background).
 5. Pick the format, quality, and scale in the **File** folder, then click **Export image**. JPEG (the default) stays about the size of a camera photo; PNG is lossless but several times larger. WebP is the smallest but can take tens of seconds for a large photo, and Safari saves it as PNG.
 
