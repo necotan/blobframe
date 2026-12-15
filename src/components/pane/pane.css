@@ -155,22 +155,18 @@
 }
 
 /*
- * File フォルダの上の行 (Edit ボタンと size, blobs)。パネルの外に置くと Tweakpane と色や文字の大きさがずれて浮くので、
- * パネルの要素の中に置き、Tweakpane の変数で行と同じ見た目にする
+ * File フォルダの上の Edit ボタンと、読み込みや書き出しの知らせ。パネルの外に置くと Tweakpane と色や文字の大きさがずれて浮くので、
+ * パネルの要素の中に置き、Tweakpane の変数でほかの行と同じ見た目にする
  */
 .bf-hd {
-  align-items: center;
   background-color: var(--bs-bg);
   color: var(--cnt-fg);
   column-gap: 12px;
   display: flex;
   flex-wrap: wrap;
-  /* 左は文字をラベル (format など) に、右はボタンを Open image などの右端に揃える */
+  /* 知らせの文字はラベル (format など) の左端に揃える */
   padding: var(--cnt-vp) var(--cnt-hp) var(--cnt-vp) calc(var(--cnt-hp) * 2 + var(--bld-hp));
-  position: sticky;
   row-gap: var(--cnt-usp);
-  top: 0;
-  z-index: 1;
 }
 
 .bf-hd:empty {
@@ -187,10 +183,11 @@
   font: inherit;
   font-weight: bold;
   height: var(--cnt-usz);
-  /* 右端に寄せる。状態の文字が長くて折り返したときも、次の行の右端に置く */
-  margin-left: auto;
+  /* 知らせは次の行に回し、ボタンは Open image などと同じ幅にする */
+  margin-left: calc(-1 * var(--cnt-hp));
   outline: none;
-  padding: 0 12px;
+  padding: 0;
+  width: calc(100% + var(--cnt-hp));
 }
 
 .bf-hd_b:hover {
@@ -203,9 +200,4 @@
 
 .bf-hd_b:active {
   background-color: var(--btn-bg-a);
-}
-
-/* 値の前の見出し。Tweakpane のラベルと同じ色にする */
-.bf-hd_l {
-  color: var(--lbl-fg);
 }

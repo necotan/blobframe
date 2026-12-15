@@ -26,7 +26,7 @@ type Props = {
   /** 書き出しが終わるまでボタンを押せなくするので、終わったら解決する Promise を返すこと */
   onExportImage: () => Promise<void>
   canExport: boolean
-  /** File フォルダの上に出す行。スクロールしても上に残る。pane.css の bf-hd_* のクラスでパネルと同じ見た目になる。空なら行ごと出さない */
+  /** File フォルダの上に出す中身。ほかの行と一緒にスクロールする。pane.css の bf-hd_* のクラスでパネルと同じ見た目になる。空なら何も出さない */
   header?: ReactNode
 }
 
