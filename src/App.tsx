@@ -37,11 +37,6 @@ function loadExportSettings(): ExportSettings {
   }
 }
 
-// パネルの上の行で値の前に付ける見出し。値より暗くして、区切りの記号の代わりにする
-function StatusLabel({ children }: { children: string }) {
-  return <span className="bf-hd_l">{children} </span>
-}
-
 function saveToStorage(key: string, value: unknown) {
   try {
     localStorage.setItem(key, JSON.stringify(value))
@@ -295,10 +290,8 @@ export default function App() {
     return () => window.removeEventListener('paste', onPaste)
   }, [loadFile])
 
-  // Edit モードのバーではヒント文と並ぶので、見出しを暗くすると読みにくい。見出しを暗くするのはパネルの見出し行だけにする
-  const statusMessages = (dimLabels: boolean) => (
+  const statusMessages = (
     <>
-      {edits.length > 0 && <span>{dimLabels ? <StatusLabel>edits</StatusLabel> : 'edits '}{edits.length}</span>}
       {loading && <span>Loading...</span>}
       {error && <span className="text-red-400">Could not read this image</span>}
       {exportError && <span className="text-red-400">Could not export at this size</span>}
@@ -362,7 +355,8 @@ export default function App() {
                 <span className="pointer-coarse:hidden">Click a box to remove, drag to add</span>
                 <span className="hidden pointer-coarse:inline">Tap a box to remove, drag to add</span>
               </span>
-              {statusMessages(false)}
+              {edits.length > 0 && <span>edits {edits.length}</span>}
+              {statusMessages}
             </p>
             <div className="flex gap-2">
               <button type="button" onClick={undoEdit} disabled={edits.length === 0} className={BAR_BUTTON}>
@@ -390,25 +384,20 @@ export default function App() {
           onOpenImage={openImage}
           onExportImage={exportImage}
           canExport={image !== null}
-          // 画像の欄には画像だけを置く。パネルの上に残る行なので、設定を動かしながら blobs の数を見られる
+          // 画像の欄には画像だけを置く。読み込みと書き出しの失敗は File フォルダの操作の結果なので、そのすぐ上に出す
           header={
             image && (
               <>
-                <p className="flex flex-wrap gap-x-3">
-                  <span>
-                    <StatusLabel>size</StatusLabel>
-                    {originalSize && `${originalSize.width}x${originalSize.height} -> `}
-                    {image.width}x{image.height}
-                  </span>
-                  <span>
-                    <StatusLabel>blobs</StatusLabel>
-                    {regions.length}
-                  </span>
-                  {statusMessages(true)}
-                </p>
                 <button type="button" onClick={() => setEditing(true)} className="bf-hd_b">
                   Edit
                 </button>
+                {/* 書き出しも縮めた大きさになるので、縮めたときだけ知らせる */}
+                {originalSize && (
+                  <span>
+                    Shrunk from {originalSize.width}x{originalSize.height}
+                  </span>
+                )}
+                {statusMessages}
               </>
             )
           }
