@@ -94,6 +94,7 @@ blobframe: a browser tool that detects regions (blobs) in an image and draws box
 - Line 1: `<prefix>: <summary in English>`.
 - The body is optional. For a small change that line 1 fully describes, write line 1 only. Otherwise add a blank line and 1 to about 4 Japanese bullets; do not pad to reach 4.
 - Bullets name the concrete files, components, settings keys, or functions changed and how. Do not explain causes or background.
+- End each bullet with a noun for the change, such as 追加, 変更, 更新, 削除, 移動 (e.g. `〜を追加`, `〜に変更`, `〜の場所を更新`). Do not end with a verb form (`〜した`, `〜する`, `〜を描く`) or a bare verb stem (`〜で振り分け`, `〜を切り替え`).
 - Only when the user explicitly asks for causes or background, write prose with the root cause (file and line) and the fix approach.
 
 ```
@@ -104,6 +105,6 @@ fix: label clipped at the right edge of the image
 add: adaptive threshold detection
 
 - detect/adaptive.ts に積分画像による適応的しきい値を追加
-- DetectSettings.method に 'adaptive' を追加し、detect.worker.ts で振り分け
-- ControlPane の Detect に blockSize と offset を追加し、method に応じて表示を切り替え
+- DetectSettings.method に 'adaptive' を追加し、detect.worker.ts に分岐を追加
+- ControlPane の Detect に、method が adaptive のときだけ出す blockSize と offset を追加
 ```
