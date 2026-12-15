@@ -24,6 +24,7 @@ image (ImageBitmap; image.ts shrinks it if the device cannot draw it on a canvas
   -> detector.ts: downscale to processSize on the main thread
   -> detect.worker.ts: grayscale -> blur -> method (threshold.ts, quadtree.ts, or color.ts; color.ts reads RGBA and blurs its mask instead) -> size filter, max count
   -> BlobRegion[] in source pixels
+  -> App.tsx: applyEdits (edits.ts) applies the manual edits
   -> render.ts: draw layers onto the preview canvas (long side at most 2048 px)
   -> export: redraw with render() from the full-size source onto a new canvas at the export scale (without the background for a transparent PNG), as JPEG / PNG / WebP
 ```
@@ -32,14 +33,18 @@ image (ImageBitmap; image.ts shrinks it if the device cannot draw it on a canvas
 - The preview draws from a copy of the image shrunk to a long side of 2048 px (`previewOf` in `image.ts`), onto a canvas of that size. Redrawing a 12-24 MP phone photo at full size on every slider move was too slow on phones, and the screen shows no more detail than this. Coordinates stay in source pixels: `App.tsx` sets `ctx.setTransform` to the preview scale and passes the copy as `preview` to `render()`, which reads pixels from it. Boxes, labels, `u`, and the mosaic grid are therefore the same as in the export.
 - The shrunk copy is a canvas created with `willReadFrequently`, not an `ImageBitmap`. Box effects copy pixels from it into the CPU-side scratch canvas; from a GPU-side image, each box read back the whole image, and blur and mosaic became more than 10 times slower in Chrome.
 - Export always redraws from the full-size source onto a new canvas and sets its size to 0 after `toBlob`, so the memory is returned on iOS.
-- The preview redraws in `requestAnimationFrame`, and a newer change cancels the pending frame. Sliders fire a change on every pointer move, and drawing each one made input pile up behind slow redraws on phones; now there is at most one redraw per frame, always with the latest settings. In development the status line also shows the time of the last redraw.
+- The preview redraws in `requestAnimationFrame`, and a newer change cancels the pending frame. Sliders fire a change on every pointer move, and drawing each one made input pile up behind slow redraws on phones; now there is at most one redraw per frame, always with the latest settings.
 - `detector.ts` gives each request an id and drops results that are not the latest, so a slow old result never overwrites a newer one.
 - `App.tsx` keeps the image a result belongs to and ignores results for a previous image.
+- Manual edits are a list of `BoxEdit` operations (add a box, remove a box) in source pixels, kept in `App.tsx` apart from `Settings`. `applyEdits` replays them on every detection result on the main thread, sorts the boxes by area, and renumbers the ids, so the lines and labels treat added boxes like detected ones. A remove operation keeps the removed box and, on replay, removes the box with the highest IoU (0.5 or more), because detection with other settings shifts boxes by a few pixels. Undo drops the last operation.
+- `useBoxEditor.ts` maps pointer positions to source pixels through the `object-contain` letterbox of the canvas. The box being dragged and the box under the mouse are shown as a DOM element over the canvas, not drawn by `render()`, so a pointer move never redraws the image. It does nothing outside edit mode. In edit mode the canvas has `touch-action: pinch-zoom`: one finger drags a box, two fingers still zoom the page.
 
 ## Layout
 
 - The panel sits to the right of the image only when the window is at least Tailwind's `md` width and landscape (`md:landscape:`). Otherwise the image is on top and the panel below; a portrait tablet gets the full width for the image this way.
 - Stacked, the image area is sized to the image's aspect ratio (at most 60% of the screen height), so a wide photo leaves no empty band and the panel gets the rest.
+- The status line and the Edit button sit in a bar below the canvas, in the normal flow, not over the image. When the bar wraps to two lines on a narrow phone, it takes height from the canvas instead of covering the bottom of the image. The stacked height adds `--bar-height` (36 px) to the image height. The buttons in the bar are 28 px high to match the text next to them; a pseudo-element extends their touch area to 44 px, into the space above and below the bar.
+- In edit mode the panel (`<aside>`) is hidden with `display: none` and the image area takes the whole window. The panel stays mounted: `ControlPane` builds Tweakpane once from `initial`, so remounting it would show the settings from page load instead of the current ones.
 - The canvas fills the image area with `object-contain` (`h-full w-full`), not `max-h-full max-w-full`: the preview canvas is at most 2048 px, so on a screen wider than that it would otherwise stay smaller than the area.
 - On touch devices (`pointer: coarse`), `pane.css` raises Tweakpane's row height to 32 px and the font to 13 px. Text inputs use 16 px because iOS Safari zooms in on focus below that.
 - iOS Safari draws nothing on a canvas over its size limit, reported as 4096 x 4096 up to iOS 17 and 8192 x 8192 from iOS 18 (not documented by Apple). `loadImage` in `image.ts` checks images over 4096 x 4096 pixels by drawing one pixel at the far corner and reading it back; if it fails, the image is shrunk to 4096 x 4096 pixels and the status line shows the original size. Desktop browsers and iOS 18 with photos up to about 67 MP pass the check and keep the full size.

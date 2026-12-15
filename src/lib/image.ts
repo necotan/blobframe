@@ -36,6 +36,28 @@ export function previewOf(bitmap: ImageBitmap, maxSize: number): ImageBitmap | H
   })
 }
 
+/**
+ * image の矩形(image の px)の平均の明るさ(0-255, Rec.709)。canvas を確保できなければ 0。
+ * 縮めて描いた画素の平均なので、検出が出す luminance と同じく目安の値。
+ */
+export function meanLuminance(image: CanvasImageSource, x: number, y: number, w: number, h: number): number {
+  const canvas = document.createElement('canvas')
+  // 大きな箱でも読む画素を増やさないよう、補間で平均してから読む
+  canvas.width = Math.max(1, Math.min(32, Math.round(w)))
+  canvas.height = Math.max(1, Math.min(32, Math.round(h)))
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  let sum = 0
+  let count = 0
+  if (ctx) {
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(image, x, y, w, h, 0, 0, canvas.width, canvas.height)
+    const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height)
+    for (let i = 0; i < data.length; i += 4, count++) sum += 0.2126 * data[i]! + 0.7152 * data[i + 1]! + 0.0722 * data[i + 2]!
+  }
+  canvas.width = canvas.height = 0
+  return count ? sum / count : 0
+}
+
 // createImageBitmap の resizeWidth は Safari での対応がはっきりしないので、canvas に描いて縮める
 function resizedCanvas(
   bitmap: ImageBitmap,

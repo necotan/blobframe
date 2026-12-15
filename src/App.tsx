@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ControlPane } from './components/ControlPane'
+import { useBoxEditor } from './components/useBoxEditor'
 import { createDetector } from './lib/detect/detector'
 import { downloadBlob, pickFile, timestamp } from './lib/download'
+import { applyEdits, manualRegion, type BoxEdit } from './lib/edits'
 import { extensionOf, mergeExportSettings, type ExportSettings } from './lib/exportSettings'
 import { loadMonoFont } from './lib/fonts'
-import { canvasFits, loadImage, previewOf, SAFE_CANVAS_PIXELS } from './lib/image'
+import { canvasFits, loadImage, meanLuminance, previewOf, SAFE_CANVAS_PIXELS } from './lib/image'
 import { render } from './lib/render/render'
 import { DEFAULT_SETTINGS, mergeSettings, type Settings } from './lib/settings'
 import { readShareLink } from './lib/shareLink'
@@ -35,16 +37,6 @@ function loadExportSettings(): ExportSettings {
   }
 }
 
-// 開発中だけ、スマホでも重さを数字で見られるようステータス行に出す。
-// render は描く命令を出すまでの時間で、frame は次のフレームが始まるまで。iOS は描画を後でまとめて行うので frame のほうが実感に近い
-function showRenderTime(renderEl: HTMLElement | null, frameEl: HTMLElement | null, start: number) {
-  const js = performance.now() - start
-  requestAnimationFrame(() => {
-    if (renderEl) renderEl.textContent = `${Math.round(js)}ms`
-    if (frameEl) frameEl.textContent = `${Math.round(performance.now() - start)}ms`
-  })
-}
-
 // ステータス行の値の前に付ける見出し。値より暗くして、区切りの記号の代わりにする
 function StatusLabel({ children }: { children: string }) {
   return <span className="text-neutral-600">{children} </span>
@@ -58,10 +50,25 @@ function saveToStorage(key: string, value: unknown) {
   }
 }
 
-// main の左右の余白 (p-4) と下の余白 (pb-8) を足す。高すぎるとパネルが使えないので画面の 60% までにする
+// main の左右の余白 (p-4) を引いた幅で画像の高さを出し、上下の余白 (pt-4, pb-2) と画像の下の行の高さを足す。
+// 高すぎるとパネルが使えないので画面の 60% までにする
 function stackHeight(image: { width: number; height: number }): string {
-  return `min(calc((100vw - 2rem) * ${image.height / image.width} + 3rem), 60dvh)`
+  return `min(calc((100vw - 2rem) * ${image.height / image.width} + 1.5rem + var(--bar-height)), 60dvh)`
 }
+
+// ラベルのテンプレートなどの入力欄では、キーを文字の入力と取り消しに使う
+function isTyping(e: KeyboardEvent): boolean {
+  return e.target instanceof Element && e.target.closest('input, textarea, [contenteditable]') !== null
+}
+
+// 色は付け足して上書きできない(Tailwind は書いた順ではなく CSS の順で決まる)ので、形と色を分ける
+// 横の文字に合わせて低く(28px)し、指で押せる範囲だけを上下に 8px ずつ広げて 44px にする。
+// 疑似要素は枠線の内側を基準に置かれるので、枠線の 1px を足す。
+// 広げた分はバーの上の余白と main の下の余白(どちらも 8px)に収まるので、画像やほかのボタンには重ならない
+const BAR_BUTTON_SHAPE =
+  "relative min-h-7 rounded-md border px-3 after:absolute after:inset-x-0 after:-inset-y-[calc(0.5rem+1px)] after:content-['']"
+const BAR_BUTTON = `${BAR_BUTTON_SHAPE} border-neutral-700 hover:bg-neutral-800 disabled:opacity-40 disabled:hover:bg-transparent`
+const BAR_BUTTON_PRIMARY = `${BAR_BUTTON_SHAPE} border-neutral-200 bg-neutral-200 text-neutral-900 hover:bg-neutral-300`
 
 type Detection = { source: ImageBitmap; regions: BlobRegion[] }
 
@@ -84,6 +91,10 @@ export default function App() {
   const image = picture?.bitmap ?? null
   const [originalSize, setOriginalSize] = useState<{ width: number; height: number } | null>(null)
   const [detection, setDetection] = useState<Detection | null>(null)
+  // 画像ごとの手直しなので Settings には入れず、プリセットや共有リンクにも含めない。画像を開き直すと空に戻す
+  const [edits, setEdits] = useState<BoxEdit[]>([])
+  // 画像の上のフリックでパネルをスクロールしようとして箱を足してしまわないよう、編集はこのモードの間だけ受け付ける
+  const [editing, setEditing] = useState(false)
   const [dragging, setDragging] = useState(false)
   const [error, setError] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -92,8 +103,6 @@ export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const detectorRef = useRef<ReturnType<typeof createDetector> | null>(null)
   const loadIdRef = useRef(0)
-  const renderMsRef = useRef<HTMLSpanElement>(null)
-  const frameMsRef = useRef<HTMLSpanElement>(null)
 
   useEffect(() => {
     let active = true
@@ -123,11 +132,47 @@ export default function App() {
     return () => clearTimeout(timer)
   }, [image, detectKey])
 
-  // 画像を差し替えた直後は前の画像の検出結果を使わない
+  // 画像を差し替えた直後は前の画像の検出結果を使わない。
+  // 手直しは検出のたびに適用し直すので、検出の設定を変えても消した箱は消えたまま、足した箱は残る
   const regions = useMemo(
-    () => (detection && detection.source === image ? detection.regions : []),
-    [detection, image],
+    () => (detection && detection.source === image ? applyEdits(detection.regions, edits) : []),
+    [detection, image, edits],
   )
+
+  const addBox = useCallback(
+    (r: { x: number; y: number; w: number; h: number }) => {
+      if (!picture) return
+      const { bitmap, preview } = picture
+      const k = preview.width / bitmap.width
+      const luminance = meanLuminance(preview, r.x * k, r.y * k, r.w * k, r.h * k)
+      setEdits((prev) => [...prev, { type: 'add', box: manualRegion(r.x, r.y, r.w, r.h, luminance) }])
+    },
+    [picture],
+  )
+  const removeBox = useCallback((box: BlobRegion) => setEdits((prev) => [...prev, { type: 'remove', box }]), [])
+  const undoEdit = useCallback(() => setEdits((prev) => prev.slice(0, -1)), [])
+  const clearEdits = useCallback(() => setEdits([]), [])
+  const editMode = editing && image !== null
+  const editor = useBoxEditor({ canvasRef, image, regions, enabled: editMode, onAdd: addBox, onRemove: removeBox })
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isTyping(e)) return
+      const key = e.key.toLowerCase()
+      if (e.ctrlKey || e.metaKey || e.altKey) {
+        if (key === 'z' && !e.shiftKey && !e.altKey) {
+          e.preventDefault()
+          undoEdit()
+        }
+        return
+      }
+      // 画像が無いときに入ると、次に開いた画像がいきなり Edit モードで始まる
+      if (key === 'e' && !e.repeat && image) setEditing((v) => !v)
+      else if (key === 'escape') setEditing(false)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [undoEdit, image])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -143,11 +188,9 @@ export default function App() {
       const ctx = canvas.getContext('2d')
       // iOS は canvas のメモリ上限を超えると null を返す。例外にすると React が画面全体を外して真っ白になる
       if (!ctx) return
-      const start = performance.now()
       // 検出結果やラベルの座標は元画像の px なので、変形で canvas の大きさに合わせて描く
       ctx.setTransform(preview.width / image.width, 0, 0, preview.height / image.height, 0, 0)
       render(ctx, image, regions, settings, { preview })
-      if (import.meta.env.DEV) showRenderTime(renderMsRef.current, frameMsRef.current, start)
     })
     return () => cancelAnimationFrame(frame)
     // fontReady は描画には使わないが、フォント読み込み後にラベルを描き直すために依存に入れる
@@ -198,6 +241,7 @@ export default function App() {
       // 大きな画像の読み込み中に次の画像が選ばれたら、遅れて終わった古いほうは捨てる
       if (id !== loadIdRef.current) return closePicture({ bitmap, preview })
       setOriginalSize(original)
+      setEdits([])
       setPicture((prev) => {
         closePicture(prev)
         return { bitmap, preview }
@@ -251,13 +295,27 @@ export default function App() {
     return () => window.removeEventListener('paste', onPaste)
   }, [loadFile])
 
+  const statusMessages = (
+    <>
+      {edits.length > 0 && (
+        <span>
+          <StatusLabel>edits</StatusLabel>
+          {edits.length}
+        </span>
+      )}
+      {loading && <span>Loading...</span>}
+      {error && <span className="text-red-400">Could not read this image</span>}
+      {exportError && <span className="text-red-400">Could not export at this size</span>}
+    </>
+  )
+
   return (
     // 縦長の画面では画像を上、パネルを下に重ね、画像の欄は画像の縦横比に合わせて余白を作らない。
     // 横長で十分な幅があるときだけパネルを右に並べる
     <div className="flex h-dvh flex-col bg-neutral-950 text-neutral-200 md:landscape:flex-row">
       <main
         style={image ? ({ '--stack-height': stackHeight(image) } as CSSProperties) : undefined}
-        className={`relative flex min-h-0 items-center justify-center p-4 pb-8 md:landscape:h-auto md:landscape:flex-1 ${image ? 'h-(--stack-height) shrink-0' : 'flex-1'} ${dragging ? 'bg-neutral-900' : ''}`}
+        className={`flex min-h-0 flex-col p-4 pb-2 [--bar-height:2.25rem] md:landscape:h-auto md:landscape:flex-1 ${image && !editMode ? 'h-(--stack-height) shrink-0' : 'flex-1'} ${dragging ? 'bg-neutral-900' : ''}`}
         onDragOver={(e) => {
           e.preventDefault()
           setDragging(true)
@@ -269,54 +327,89 @@ export default function App() {
           loadFile(e.dataTransfer.files[0])
         }}
       >
-        <canvas ref={canvasRef} className={`h-full w-full object-contain ${image ? '' : 'hidden'}`} />
-        {!image && (
-          <div className="flex flex-col items-center gap-4 text-center">
-            <p className="text-sm text-neutral-400">
-              <span className="pointer-coarse:hidden">Drop, paste, or open an image</span>
-              <span className="hidden pointer-coarse:inline">Choose an image to start</span>
-            </p>
-            <button
-              type="button"
-              onClick={openImage}
-              className="rounded-md border border-neutral-700 px-4 py-2 text-sm hover:bg-neutral-800 pointer-coarse:px-6 pointer-coarse:py-3"
-            >
-              Open image
-            </button>
-            {loading && <p className="text-sm text-neutral-400">Loading...</p>}
-            {error && <p className="text-sm text-red-400">Could not read this image</p>}
-          </div>
-        )}
+        <div className="relative flex min-h-0 flex-1 items-center justify-center">
+          {/* Edit モードでは1本指のドラッグを箱を足すのに使い、2本指の拡大だけをブラウザに任せる */}
+          <canvas
+            ref={canvasRef}
+            {...editor.handlers}
+            className={`h-full w-full object-contain ${image ? '' : 'hidden'} ${editMode ? 'cursor-crosshair touch-pinch-zoom' : ''}`}
+          />
+          {editor.overlay && (
+            <div
+              style={editor.overlay.style}
+              className={`pointer-events-none absolute border ${editor.overlay.kind === 'drag' ? 'border-dashed border-white bg-white/10' : 'border-red-400 bg-red-400/20'}`}
+            />
+          )}
+          {!image && (
+            <div className="flex flex-col items-center gap-4 text-center">
+              <p className="text-sm text-neutral-400">
+                <span className="pointer-coarse:hidden">Drop, paste, or open an image</span>
+                <span className="hidden pointer-coarse:inline">Choose an image to start</span>
+              </p>
+              <button
+                type="button"
+                onClick={openImage}
+                className="rounded-md border border-neutral-700 px-4 py-2 text-sm hover:bg-neutral-800 pointer-coarse:px-6 pointer-coarse:py-3"
+              >
+                Open image
+              </button>
+              {loading && <p className="text-sm text-neutral-400">Loading...</p>}
+              {error && <p className="text-sm text-red-400">Could not read this image</p>}
+            </div>
+          )}
+        </div>
+        {/* 画像に重ねず流れの中に置く。折り返して高くなっても、画像が縮むだけで重ならない */}
         {image && (
-          <p className="absolute bottom-2 left-4 flex flex-wrap gap-x-3 font-mono text-xs text-neutral-400">
-            <span>
-              <StatusLabel>size</StatusLabel>
-              {originalSize && `${originalSize.width}x${originalSize.height} -> `}
-              {image.width}x{image.height}
-            </span>
-            <span>
-              <StatusLabel>blobs</StatusLabel>
-              {regions.length}
-            </span>
-            {loading && <span>Loading...</span>}
-            {error && <span className="text-red-400">Could not read this image</span>}
-            {exportError && <span className="text-red-400">Could not export at this size</span>}
-            {import.meta.env.DEV && (
+          <div
+            className={`flex min-h-(--bar-height) shrink-0 pt-2 font-mono text-xs text-neutral-400 ${editMode ? 'flex-col items-start gap-3' : 'flex-wrap items-center gap-x-3 gap-y-1'}`}
+          >
+            {editMode ? (
               <>
-                <span>
-                  <StatusLabel>render</StatusLabel>
-                  <span ref={renderMsRef} />
-                </span>
-                <span>
-                  <StatusLabel>frame</StatusLabel>
-                  <span ref={frameMsRef} />
-                </span>
+                <p className="flex flex-wrap gap-x-3">
+                  <span>
+                    <span className="pointer-coarse:hidden">Click a box to remove, drag to add</span>
+                    <span className="hidden pointer-coarse:inline">Tap a box to remove, drag to add</span>
+                  </span>
+                  {statusMessages}
+                </p>
+                <div className="flex gap-2">
+                  <button type="button" onClick={undoEdit} disabled={edits.length === 0} className={BAR_BUTTON}>
+                    Undo
+                  </button>
+                  <button type="button" onClick={clearEdits} disabled={edits.length === 0} className={BAR_BUTTON}>
+                    Clear
+                  </button>
+                  <button type="button" onClick={() => setEditing(false)} className={BAR_BUTTON_PRIMARY}>
+                    Done
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <button type="button" onClick={() => setEditing(true)} className={BAR_BUTTON}>
+                  Edit
+                </button>
+                <p className="flex flex-wrap gap-x-3">
+                  <span>
+                    <StatusLabel>size</StatusLabel>
+                    {originalSize && `${originalSize.width}x${originalSize.height} -> `}
+                    {image.width}x{image.height}
+                  </span>
+                  <span>
+                    <StatusLabel>blobs</StatusLabel>
+                    {regions.length}
+                  </span>
+                  {statusMessages}
+                </p>
               </>
             )}
-          </p>
+          </div>
         )}
       </main>
-      <aside className="min-h-0 flex-1 overflow-y-auto border-t border-neutral-800 md:landscape:w-80 md:landscape:flex-none md:landscape:border-t-0 md:landscape:border-l">
+      {/* Edit モード中は隠すだけでアンマウントしない。ControlPane は作り直すと読み込み時の設定に戻る */}
+      <aside
+        className={`min-h-0 flex-1 overflow-y-auto border-t border-neutral-800 md:landscape:w-80 md:landscape:flex-none md:landscape:border-t-0 md:landscape:border-l ${editMode ? 'hidden' : ''}`}
+      >
         <ControlPane
           initial={initialSettings}
           onChange={handleSettingsChange}

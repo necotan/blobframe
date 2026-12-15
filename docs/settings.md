@@ -16,6 +16,8 @@ A share link holds the whole `Settings`, not the difference from `DEFAULT_SETTIN
 
 Export settings are not part of `Settings`: presets would otherwise change the export format, and changing the format would make the preset list show Custom. They are stored separately and are not in preset files.
 
+Manual box edits (`BoxEdit` in `src/lib/edits.ts`) are not part of `Settings` either: they are tied to one image. They are kept only in memory and cleared when another image is opened.
+
 | Place | Key | Written by |
 |---|---|---|
 | `localStorage` | `blobframe:export` | `App.tsx`, on every change |
