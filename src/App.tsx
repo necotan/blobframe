@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ControlPane } from './components/ControlPane'
 import { useBoxEditor } from './components/useBoxEditor'
+import { useHoldCompare } from './components/useHoldCompare'
 import { createDetector } from './lib/detect/detector'
 import { downloadBlob, pickFile, timestamp } from './lib/download'
 import { applyEdits, manualRegion, type BoxEdit } from './lib/edits'
@@ -149,6 +150,29 @@ export default function App() {
   const clearEdits = useCallback(() => setEdits([]), [])
   const editMode = editing && image !== null
   const editor = useBoxEditor({ canvasRef, image, regions, enabled: editMode, onAdd: addBox, onRemove: removeBox })
+
+  // 画面の canvas に元画像を描き直すと、離したときにエフェクト込みで描き直すのを待つことになり、スマホの重い設定では戻りが遅れる。
+  // 元画像は別の canvas に描いて重ね、出し入れは表示の切り替えだけにする
+  const compareRef = useRef<HTMLCanvasElement>(null)
+  const compareDrawnRef = useRef<Picture | null>(null)
+  const showOriginal = useCallback(() => {
+    const canvas = compareRef.current
+    if (!canvas || !picture || compareDrawnRef.current === picture) return
+    const { preview } = picture
+    canvas.width = preview.width
+    canvas.height = preview.height
+    canvas.getContext('2d')?.drawImage(preview, 0, 0)
+    compareDrawnRef.current = picture
+  }, [picture])
+  useEffect(() => {
+    const canvas = compareRef.current
+    return () => {
+      // 次の画像で押されるまで描かないので、前の画像の分は iOS がメモリを返すよう大きさを 0 にして手放す
+      if (canvas) canvas.width = canvas.height = 0
+      compareDrawnRef.current = null
+    }
+  }, [picture])
+  const compare = useHoldCompare({ enabled: image !== null && !editMode, onShow: showOriginal })
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -317,11 +341,18 @@ export default function App() {
         }}
       >
         <div className="relative flex min-h-0 flex-1 items-center justify-center">
-          {/* Edit モードでは1本指のドラッグを箱を足すのに使い、2本指の拡大だけをブラウザに任せる */}
+          {/* 1本指の動きは Edit モードでは箱を足すのに、それ以外では長押しの比較に使い、2本指の拡大だけをブラウザに任せる。
+              ブラウザに渡すと、比べている途中で指がずれたときにスクロールとみなされ、cancel が来て戻ってしまう。
+              長押しで iOS の拡大鏡や選択が出ると、比べている画像に重なる */}
           <canvas
             ref={canvasRef}
-            {...editor.handlers}
-            className={`h-full w-full object-contain ${image ? '' : 'hidden'} ${editMode ? 'cursor-crosshair touch-pinch-zoom' : ''}`}
+            {...(editMode ? editor.handlers : compare.handlers)}
+            title={image && !editMode ? 'Hold to compare' : undefined}
+            className={`h-full w-full touch-pinch-zoom object-contain select-none [-webkit-touch-callout:none] ${image ? '' : 'hidden'} ${editMode ? 'cursor-crosshair' : ''}`}
+          />
+          <canvas
+            ref={compareRef}
+            className={`pointer-events-none absolute inset-0 h-full w-full object-contain ${compare.comparing ? '' : 'hidden'}`}
           />
           {editor.overlay && (
             <div

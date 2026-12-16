@@ -48,7 +48,7 @@ Images only for now; video support is planned. See [docs/requirements.md](docs/r
 1. Drop an image on the page, paste one, or click **Open image**.
 2. Pick a look in the **Preset** folder.
 3. Adjust detection in the **Detect** folder until the boxes land where you want. To fix single boxes, press **Edit** at the top of the panel (or the E key): click or tap stray boxes to remove them, drag on the image to add missing ones, and press **Done** (or Esc). **Undo** (Ctrl+Z) and **Clear** are next to it, below the image.
-4. Change the look in the other folders (Box effect, Fill, Stroke, Lines, Marker, Label, Background).
+4. Change the look in the other folders (Box effect, Fill, Stroke, Lines, Marker, Label, Background). Press and hold the image to see the original while you hold it.
 5. Pick the format, quality, and scale in the **File** folder, then click **Export image**. JPEG (the default) stays about the size of a camera photo; PNG is lossless but several times larger. WebP is the smallest but can take tens of seconds for a large photo, and Safari saves it as PNG.
 
 Line widths and text sizes scale with the image, so a preset looks the same on small and large images.

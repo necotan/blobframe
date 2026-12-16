@@ -9,8 +9,8 @@ type Rect = { x: number; y: number; w: number; h: number }
 /** キャンバスの上に重ねて表示する枠。drag は足そうとしている箱、hover は押すと消える箱 */
 export type EditOverlay = { kind: 'drag'; style: CSSProperties } | { kind: 'hover'; region: BlobRegion; style: CSSProperties }
 
-// 指は押した瞬間にも少し動くので、これより短い動きはタップとみなす(CSS px)
-const DRAG_THRESHOLD = { mouse: 4, touch: 10 }
+/** 指は押した瞬間にも少し動くので、これより短い動きはタップとみなす(CSS px) */
+export const DRAG_THRESHOLD = { mouse: 4, touch: 10 }
 
 type Press = { pointerId: number; clientX: number; clientY: number; start: Point; dragging: boolean }
 type Point = { x: number; y: number }
