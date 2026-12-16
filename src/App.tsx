@@ -10,6 +10,7 @@ import { loadMonoFont } from './lib/fonts'
 import { canvasFits, loadImage, meanLuminance, previewOf, SAFE_CANVAS_PIXELS } from './lib/image'
 import { render } from './lib/render/render'
 import { DEFAULT_SETTINGS, mergeSettings, type Settings } from './lib/settings'
+import { copyImageBlob, shareFile, type ShareResult } from './lib/shareImage'
 import { readShareLink } from './lib/shareLink'
 import type { BlobRegion } from './lib/types'
 
@@ -236,10 +237,21 @@ export default function App() {
     return () => window.removeEventListener('hashchange', applyShareLink)
   }, [handleSettingsChange])
 
+  // iOS は描き終わるまでに時間がかかると共有を拒否するので、そのときは描いた画像を取っておき、次の押下ですぐ共有シートを開く。
+  // 画像、箱、設定が変わったら、取っておいた画像は今の見た目と違うので捨てる。描いている間に変わったものは世代で見分ける
+  const pendingShareRef = useRef<File | null>(null)
+  const shareGenRef = useRef(0)
+  const dropPendingShare = useCallback(() => {
+    pendingShareRef.current = null
+    shareGenRef.current++
+  }, [])
+  useEffect(dropPendingShare, [picture, regions, settings, dropPendingShare])
+
   const handleExportChange = useCallback((next: ExportSettings) => {
     exportSettingsRef.current = next
     saveToStorage(EXPORT_STORAGE_KEY, next)
-  }, [])
+    dropPendingShare()
+  }, [dropPendingShare])
 
   const loadFile = useCallback(async (file: File | null | undefined) => {
     // file.type は端末や選び方によって空や想定外の値になるので、種類では弾かずに読み込めるかで判断する
@@ -274,18 +286,19 @@ export default function App() {
 
   const openImage = useCallback(async () => loadFile(await pickFile('image/*')), [loadFile])
 
-  const exportImage = useCallback(async () => {
-    if (!image) return
+  // Export、Share、Copy で共有する。type を省くと書き出しの設定の形式にする。描けなければエラーを出して null を返す
+  const renderExport = useCallback(async (forceType?: string): Promise<Blob | null> => {
+    if (!image) return null
     setExportError(false)
     const { format, quality, scale, background, boxEffects } = exportSettingsRef.current
     // JPEG は透明を持てず、Safari は WebP を書き出せずに PNG にするので、透過のときは PNG に決める
-    const type = background ? `image/${format}` : 'image/png'
+    const type = forceType ?? (background ? `image/${format}` : 'image/png')
     const width = Math.max(1, Math.round(image.width * scale))
     const height = Math.max(1, Math.round(image.height * scale))
     // 2 倍では端末の canvas の上限を超えることがある。超えた canvas は何も描かれず空の画像が書き出されるので、先に確かめる
     if (width * height > SAFE_CANVAS_PIXELS && !canvasFits(width, height)) {
       setExportError(true)
-      return
+      return null
     }
     // プレビューは縮めた画像で描いているので、元画像から描き直す。拡大縮小も描き直すほうが、線や文字がにじまない
     const target = document.createElement('canvas')
@@ -301,9 +314,34 @@ export default function App() {
     }
     // iOS は canvas のメモリをすぐには返さず上限に数えたままにするので、大きさを0にして手放す
     target.width = target.height = 0
-    if (blob) downloadBlob(blob, `blobframe-${timestamp()}.${extensionOf(blob)}`)
-    else setExportError(true)
+    if (!blob) setExportError(true)
+    return blob
   }, [image, regions, settings])
+
+  const exportImage = useCallback(async () => {
+    const blob = await renderExport()
+    if (blob) downloadBlob(blob, `blobframe-${timestamp()}.${extensionOf(blob)}`)
+  }, [renderExport])
+
+  const shareImage = useCallback(async (): Promise<ShareResult> => {
+    const pending = pendingShareRef.current
+    pendingShareRef.current = null
+    // 取っておいた画像があれば、await を挟まずに共有シートを開く
+    if (pending) {
+      const result = await shareFile(pending)
+      // すぐ押し直しても拒否されるなら、時間ではなく端末の設定で拒否されているので、押し直しを促さない
+      return result === 'needs-tap' ? 'failed' : result
+    }
+    const gen = shareGenRef.current
+    const blob = await renderExport()
+    if (!blob) return 'failed'
+    const file = new File([blob], `blobframe-${timestamp()}.${extensionOf(blob)}`, { type: blob.type })
+    const result = await shareFile(file)
+    if (result === 'needs-tap' && gen === shareGenRef.current) pendingShareRef.current = file
+    return result
+  }, [renderExport])
+
+  const copyImage = useCallback(() => copyImageBlob(renderExport('image/png')), [renderExport])
 
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
@@ -414,6 +452,8 @@ export default function App() {
           onExportChange={handleExportChange}
           onOpenImage={openImage}
           onExportImage={exportImage}
+          onShareImage={shareImage}
+          onCopyImage={copyImage}
           canExport={image !== null}
           // 画像の欄には画像だけを置く。読み込みと書き出しの失敗は File フォルダの操作の結果なので、そのすぐ上に出す
           header={
