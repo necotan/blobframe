@@ -5,6 +5,7 @@ import { downloadBlob, pickFile, timestamp } from '../lib/download'
 import type { ExportSettings } from '../lib/exportSettings'
 import { PRESETS, matchPreset } from '../lib/presets'
 import { DEFAULT_SETTINGS, cloneSettings, mergeSettings, type Settings } from '../lib/settings'
+import { canCopyImage, canShareFiles, type ShareResult } from '../lib/shareImage'
 import { copyShareLink } from '../lib/shareLink'
 import { DropdownPlugin } from './pane/dropdownPlugin'
 import { replaceFolderMarks } from './pane/folderIcons'
@@ -12,6 +13,8 @@ import './pane/pane.css'
 
 const CUSTOM = 'custom'
 const EXPORT_TITLE = 'Export image'
+const SHARE_TITLE = 'Share image'
+const COPY_IMAGE_TITLE = 'Copy image'
 const COPY_LINK_TITLE = 'Copy link'
 const PRESET_OPTIONS = Object.fromEntries([...PRESETS.map((p) => [p.name, p.id]), ['Custom', CUSTOM]])
 
@@ -25,6 +28,10 @@ type Props = {
   onOpenImage: () => void
   /** 書き出しが終わるまでボタンを押せなくするので、終わったら解決する Promise を返すこと */
   onExportImage: () => Promise<void>
+  /** 共有シートの結果を返す。共有シートは押した直後でないと開けないので、await より前に共有を始めること */
+  onShareImage: () => Promise<ShareResult>
+  /** コピーできたかを返す。onShareImage と同じく、await より前に書き込みを始めること */
+  onCopyImage: () => Promise<boolean>
   canExport: boolean
   /** File フォルダの上に出す中身。ほかの行と一緒にスクロールする。pane.css の bf-hd_* のクラスでパネルと同じ見た目になる。空なら何も出さない */
   header?: ReactNode
@@ -33,8 +40,8 @@ type Props = {
 export function ControlPane(props: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const propsRef = useRef(props)
-  const exportButtonRef = useRef<ButtonApi | null>(null)
-  const exportingRef = useRef(false)
+  const fileButtonsRef = useRef<ButtonApi[]>([])
+  const busyRef = useRef(false)
   // Tweakpane の色や行の高さの CSS 変数はパネルの要素に付いているので、行をその中に置いて使えるようにする。
   // パネルを作り直したときは同じ要素を入れ直すので、中身は消えない
   const [headerEl] = useState(() => {
@@ -46,7 +53,7 @@ export function ControlPane(props: Props) {
   // パネルは一度だけ作り、最新のコールバックは ref 経由で呼ぶ
   useLayoutEffect(() => {
     propsRef.current = props
-    if (exportButtonRef.current) exportButtonRef.current.disabled = !props.canExport || exportingRef.current
+    for (const b of fileButtonsRef.current) b.disabled = !props.canExport || busyRef.current
   })
 
   useEffect(() => {
@@ -83,22 +90,61 @@ export function ControlPane(props: Props) {
         propsRef.current.onExportChange({ ...exportParams })
       })
     }
+    // Export、Share、Copy はどれも元の大きさの canvas を作る。iOS で2枚を同時に持つとメモリの上限に当たるので、1つずつにする
+    const fileButtons: ButtonApi[] = []
+    const setBusy = (busy: boolean) => {
+      busyRef.current = busy
+      for (const b of fileButtons) b.disabled = busy || !propsRef.current.canExport
+    }
     const exportButton = file.addButton({ title: EXPORT_TITLE })
     // 大きな画像の WebP は書き出しに数十秒かかるので、その間は押せなくして進行中と分かるようにする
     exportButton.on('click', async () => {
-      exportingRef.current = true
-      exportButton.disabled = true
+      setBusy(true)
       exportButton.title = 'Exporting...'
       try {
         await propsRef.current.onExportImage()
       } finally {
-        exportingRef.current = false
         exportButton.title = EXPORT_TITLE
-        exportButton.disabled = !propsRef.current.canExport
+        setBusy(false)
       }
     })
-    exportButton.disabled = !propsRef.current.canExport
-    exportButtonRef.current = exportButton
+    const shareButton = file.addButton({ title: SHARE_TITLE, hidden: !canShareFiles() })
+    let shareTimer = 0
+    shareButton.on('click', async () => {
+      clearTimeout(shareTimer)
+      const result = propsRef.current.onShareImage()
+      setBusy(true)
+      shareButton.title = 'Sharing...'
+      let next = SHARE_TITLE
+      try {
+        const r = await result
+        if (r === 'needs-tap') next = 'Tap to share'
+        else if (r === 'failed') next = 'Could not share'
+      } finally {
+        shareButton.title = next
+        setBusy(false)
+      }
+      if (next === 'Could not share') shareTimer = window.setTimeout(() => (shareButton.title = SHARE_TITLE), 1500)
+    })
+    const copyImageButton = file.addButton({ title: COPY_IMAGE_TITLE, hidden: !canCopyImage() })
+    let copyImageTimer = 0
+    copyImageButton.on('click', async () => {
+      clearTimeout(copyImageTimer)
+      const result = propsRef.current.onCopyImage()
+      setBusy(true)
+      copyImageButton.title = 'Copying...'
+      let copied = false
+      try {
+        copied = await result
+      } finally {
+        copyImageButton.title = copied ? 'Copied' : 'Could not copy'
+        setBusy(false)
+      }
+      copyImageTimer = window.setTimeout(() => (copyImageButton.title = COPY_IMAGE_TITLE), 1500)
+    })
+    fileButtons.push(exportButton, shareButton, copyImageButton)
+    setBusy(busyRef.current)
+    fileButtonsRef.current = fileButtons
 
     // 一覧の表示は設定から導く。どのプリセットとも一致しなければ Custom
     const presetState = { preset: matchPreset(params) ?? CUSTOM }
@@ -291,7 +337,9 @@ export function ControlPane(props: Props) {
 
     return () => {
       clearTimeout(copyLinkTimer)
-      exportButtonRef.current = null
+      clearTimeout(shareTimer)
+      clearTimeout(copyImageTimer)
+      fileButtonsRef.current = []
       pane.dispose()
     }
   }, [props.initial, props.initialExport, headerEl])
