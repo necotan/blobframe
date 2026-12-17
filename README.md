@@ -38,6 +38,7 @@ Open an image, and blobframe finds regions and frames them. Every part of the lo
 - **Lines**: connect boxes in a chain, to their nearest neighbors, as a minimum spanning tree, as a Delaunay triangulation, or to every box within a radius, or draw snaplines from the bottom, center, or top of the image to each box, with straight or curved, solid or dashed lines. Lines can stop at the box edge.
 - **Markers and labels**: a cross, dot, or circle at the center, and labels from a template such as `X{x:03}Y{y:03}` (-> `X075Y034`). Overlapping labels can be moved to a free spot or hidden.
 - **Presets**: sixteen built-in looks (Default, Classic, Tracker, Quadtree Mesh, Invert, Blueprint, Hacker, ESP, Aimbot, Censor, Heat, Frosted, Constellation, Network, Radar, Clean) to start from. Your own settings can be saved and loaded as JSON files, or shared as a link (**Copy link**).
+- **Undo and redo**: **Undo** and **Redo** at the top of the panel (Ctrl+Z, Ctrl+Shift+Z) step back and forward through setting changes. A slider drag counts as one step.
 - **Export**: JPEG, PNG, or WebP, with quality and scale (10-200% of the original resolution). Turn off **background** to export only the overlay as a transparent PNG for compositing, with or without the box effects. **Share image** opens the share sheet (save to Photos, send to a chat or social app), and **Copy image** copies the result to the clipboard.
 
 All processing runs in your browser. Images are never uploaded.
@@ -47,8 +48,8 @@ Images only for now; video support is planned. See [docs/requirements.md](docs/r
 ## Usage
 1. Drop an image on the page, paste one, or click **Open image**.
 2. Pick a look in the **Preset** folder.
-3. Adjust detection in the **Detect** folder until the boxes land where you want. To fix single boxes, press **Edit** at the top of the panel (or the E key): click or tap stray boxes to remove them, drag on the image to add missing ones, and press **Done** (or Esc). **Undo** (Ctrl+Z) and **Clear** are next to it, below the image.
-4. Change the look in the other folders (Box effect, Fill, Stroke, Lines, Marker, Label, Background). Press and hold the image to see the original while you hold it.
+3. Adjust detection in the **Detect** folder until the boxes land where you want. To fix single boxes, press **Edit** at the top of the panel (or the E key): click or tap stray boxes to remove them, drag on the image to add missing ones, and press **Done** (or Esc). **Undo** (Ctrl+Z), **Redo** (Ctrl+Shift+Z), and **Clear** are next to it, below the image.
+4. Change the look in the other folders (Box effect, Fill, Stroke, Lines, Marker, Label, Background). Press and hold the image to see the original while you hold it. **Undo** and **Redo** at the top of the panel step back and forward through your changes.
 5. Pick the format, quality, and scale in the **File** folder, then click **Export image**. JPEG (the default) stays about the size of a camera photo; PNG is lossless but several times larger. WebP is the smallest but can take tens of seconds for a large photo, and Safari saves it as PNG. On a phone, **Share image** saves the result to Photos or sends it to another app without going through the Files app.
 
 Line widths and text sizes scale with the image, so a preset looks the same on small and large images.
@@ -119,6 +120,7 @@ This project is built with the following technologies and open-source libraries.
 │   └── lib/
 │       ├── settings.ts    # Settings type, defaults, loading saved JSON
 │       ├── presets.ts     # Built-in presets
+│       ├── history.ts     # Undo and redo history for settings and box edits
 │       ├── shareLink.ts   # Settings in a share link (URL hash)
 │       ├── exportSettings.ts # Export format, quality, scale
 │       ├── shareImage.ts  # Share sheet and clipboard copy of the exported image

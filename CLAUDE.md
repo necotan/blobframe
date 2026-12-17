@@ -40,7 +40,7 @@ blobframe: a browser tool that detects regions (blobs) in an image and draws box
 
 - `src/App.tsx`: image loading (file, drop, paste), detection and render scheduling, export.
 - `src/components/ControlPane.tsx`: the Tweakpane panel. It owns its own copy of the settings and reports changes through `onChange`.
-- `src/components/useBoxEditor.ts`: pointer handling on the canvas for manual box edits. `src/lib/edits.ts`: applies the edits to detection results (pure functions, tested).
+- `src/components/useBoxEditor.ts`: pointer handling on the canvas for manual box edits. `src/lib/edits.ts`: applies the edits to detection results (pure functions, tested). `src/lib/history.ts`: undo and redo history for settings and edits (pure functions, tested).
 - `src/components/pane/`: Tweakpane customizations. `dropdownPlugin.ts` replaces every list (`options`) with an own dropdown; `folderIcons.ts` and `pane.css` restyle the folder marks. Icons come from `lucide`.
 - `src/lib/image.ts`: image loading; shrinks images larger than the device can draw on a canvas (iOS Safari).
 - `src/lib/fonts.ts`: reads the app font (`--font-mono` in `src/index.css`, Roboto Mono) for canvas labels and waits for it to load.

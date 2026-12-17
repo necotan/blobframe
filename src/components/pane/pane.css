@@ -155,7 +155,7 @@
 }
 
 /*
- * File フォルダの上の Edit ボタンと、読み込みや書き出しの知らせ。パネルの外に置くと Tweakpane と色や文字の大きさがずれて浮くので、
+ * File フォルダの上の Undo、Redo、Edit ボタンと、読み込みや書き出しの知らせ。パネルの外に置くと Tweakpane と色や文字の大きさがずれて浮くので、
  * パネルの要素の中に置き、Tweakpane の変数でほかの行と同じ見た目にする
  */
 .bf-hd {
@@ -173,6 +173,15 @@
   display: none;
 }
 
+/* 知らせは次の行に回し、ボタンの列は Open image などと同じ幅にする */
+.bf-hd_r {
+  column-gap: var(--cnt-usp);
+  display: grid;
+  grid-template-columns: 1fr 1fr 2fr;
+  margin-left: calc(-1 * var(--cnt-hp));
+  width: calc(100% + var(--cnt-hp));
+}
+
 .bf-hd_b {
   appearance: none;
   background-color: var(--btn-bg);
@@ -183,14 +192,11 @@
   font: inherit;
   font-weight: bold;
   height: var(--cnt-usz);
-  /* 知らせは次の行に回し、ボタンは Open image などと同じ幅にする */
-  margin-left: calc(-1 * var(--cnt-hp));
   outline: none;
   padding: 0;
-  width: calc(100% + var(--cnt-hp));
 }
 
-.bf-hd_b:hover {
+.bf-hd_b:hover:enabled {
   background-color: var(--btn-bg-h);
 }
 
@@ -198,6 +204,12 @@
   background-color: var(--btn-bg-f);
 }
 
-.bf-hd_b:active {
+.bf-hd_b:active:enabled {
   background-color: var(--btn-bg-a);
+}
+
+/* Tweakpane の押せないボタンと同じ見た目にする */
+.bf-hd_b:disabled {
+  cursor: default;
+  opacity: 0.5;
 }
