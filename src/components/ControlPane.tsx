@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { createPortal } from 'react-dom'
 import { Pane, type ButtonApi } from 'tweakpane'
 import { downloadBlob, pickFile, timestamp } from '../lib/download'
@@ -18,10 +18,16 @@ const COPY_IMAGE_TITLE = 'Copy image'
 const COPY_LINK_TITLE = 'Copy link'
 const PRESET_OPTIONS = Object.fromEntries([...PRESETS.map((p) => [p.name, p.id]), ['Custom', CUSTOM]])
 
+export type ControlPaneHandle = {
+  /** パネルの表示を settings に合わせる。onChange は呼ばないので、呼び出し側で state と保存を合わせること */
+  apply: (settings: Settings) => void
+}
+
 type Props = {
   /** パネル生成時の初期値。変わるとパネルを作り直すので、呼び出し側で固定した値を渡すこと */
   initial: Settings
-  onChange: (settings: Settings) => void
+  /** commit はスライダーや色を動かしている途中なら false、離したときやプリセットの適用なら true */
+  onChange: (settings: Settings, commit: boolean) => void
   /** 書き出し設定の初期値。initial と同じく固定した値を渡すこと */
   initialExport: ExportSettings
   onExportChange: (settings: ExportSettings) => void
@@ -35,13 +41,16 @@ type Props = {
   canExport: boolean
   /** File フォルダの上に出す中身。ほかの行と一緒にスクロールする。pane.css の bf-hd_* のクラスでパネルと同じ見た目になる。空なら何も出さない */
   header?: ReactNode
+  ref?: Ref<ControlPaneHandle>
 }
 
-export function ControlPane(props: Props) {
+// ref を props に残すと、props を読むたびに ref を描画中に読んだとみなされるので分けて受け取る
+export function ControlPane({ ref, ...props }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const propsRef = useRef(props)
   const fileButtonsRef = useRef<ButtonApi[]>([])
   const busyRef = useRef(false)
+  const applyRef = useRef<ControlPaneHandle['apply']>(() => {})
   // Tweakpane の色や行の高さの CSS 変数はパネルの要素に付いているので、行をその中に置いて使えるようにする。
   // パネルを作り直したときは同じ要素を入れ直すので、中身は消えない
   const [headerEl] = useState(() => {
@@ -56,22 +65,30 @@ export function ControlPane(props: Props) {
     for (const b of fileButtonsRef.current) b.disabled = !props.canExport || busyRef.current
   })
 
+  useImperativeHandle(ref, () => ({ apply: (s) => applyRef.current(s) }), [])
+
   useEffect(() => {
     const params = cloneSettings(props.initial)
     const pane = new Pane({ container: containerRef.current! })
     pane.element.insertBefore(headerEl, pane.element.querySelector('.tp-rotv_c'))
     pane.registerPlugin({ id: 'blobframe', plugins: [DropdownPlugin] })
-    const emit = () => propsRef.current.onChange(cloneSettings(params))
+    const emit = (commit: boolean) => propsRef.current.onChange(cloneSettings(params), commit)
 
     // pane.refresh() は値の変わったバインディングごとに change を出すので、その間は個別の処理を止めて最後に1回だけ行う
     let replacing = false
-    const replaceAll = (next: Settings) => {
+    const setAll = (next: Settings) => {
       for (const group of Object.keys(params) as (keyof Settings)[]) Object.assign(params[group], next[group])
       replacing = true
       pane.refresh()
       replacing = false
-      afterChange()
+      syncVisibility()
+      syncPreset()
     }
+    const replaceAll = (next: Settings) => {
+      setAll(next)
+      emit(true)
+    }
+    applyRef.current = setAll
 
     const exportParams = { ...props.initialExport }
     const file = pane.addFolder({ title: 'File' })
@@ -321,10 +338,10 @@ export function ControlPane(props: Props) {
       presetBinding.refresh()
     }
 
-    function afterChange() {
+    function afterChange(commit: boolean) {
       syncVisibility()
       syncPreset()
-      emit()
+      emit(commit)
     }
 
     syncVisibility()
@@ -332,7 +349,8 @@ export function ControlPane(props: Props) {
 
     pane.on('change', (e) => {
       if (replacing || e.target === presetBinding || exportBindings.has(e.target)) return
-      afterChange()
+      // スライダーや色はドラッグ中にも change が来るので、離したとき (last) だけを履歴の1つと数えさせる
+      afterChange(e.last)
     })
 
     return () => {
@@ -340,6 +358,7 @@ export function ControlPane(props: Props) {
       clearTimeout(shareTimer)
       clearTimeout(copyImageTimer)
       fileButtonsRef.current = []
+      applyRef.current = () => {}
       pane.dispose()
     }
   }, [props.initial, props.initialExport, headerEl])

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { ControlPane } from './components/ControlPane'
+import { ControlPane, type ControlPaneHandle } from './components/ControlPane'
 import { useBoxEditor } from './components/useBoxEditor'
 import { useHoldCompare } from './components/useHoldCompare'
 import { createDetector } from './lib/detect/detector'
@@ -7,6 +7,7 @@ import { downloadBlob, pickFile, timestamp } from './lib/download'
 import { applyEdits, manualRegion, type BoxEdit } from './lib/edits'
 import { extensionOf, mergeExportSettings, type ExportSettings } from './lib/exportSettings'
 import { loadMonoFont } from './lib/fonts'
+import { commit, createHistory, redo, undo, type History } from './lib/history'
 import { canvasFits, loadImage, meanLuminance, previewOf, SAFE_CANVAS_PIXELS } from './lib/image'
 import { render } from './lib/render/render'
 import { DEFAULT_SETTINGS, mergeSettings, type Settings } from './lib/settings'
@@ -37,6 +38,11 @@ function loadExportSettings(): ExportSettings {
   } catch {
     return mergeExportSettings(null)
   }
+}
+
+// Settings は小さいので、文字列にして比べれば足りる
+function sameSettings(a: Settings, b: Settings): boolean {
+  return JSON.stringify(a) === JSON.stringify(b)
 }
 
 function saveToStorage(key: string, value: unknown) {
@@ -80,7 +86,10 @@ function closePicture(p: Picture | null) {
 
 export default function App() {
   const [initialSettings, setInitialSettings] = useState(loadSettings)
+  // settings はスライダーを動かしている途中の値も持つ。元に戻す先は、離したときに確定した値だけを積んだ履歴から選ぶ
   const [settings, setSettings] = useState(initialSettings)
+  const [settingsHistory, setSettingsHistory] = useState(() => createHistory(initialSettings))
+  const paneRef = useRef<ControlPaneHandle>(null)
   const [initialExport] = useState(loadExportSettings)
   // 書き出しの設定は描画に使わないので、state にして再描画させない
   const exportSettingsRef = useRef(initialExport)
@@ -88,8 +97,10 @@ export default function App() {
   const image = picture?.bitmap ?? null
   const [originalSize, setOriginalSize] = useState<{ width: number; height: number } | null>(null)
   const [detection, setDetection] = useState<Detection | null>(null)
-  // 画像ごとの手直しなので Settings には入れず、プリセットや共有リンクにも含めない。画像を開き直すと空に戻す
-  const [edits, setEdits] = useState<BoxEdit[]>([])
+  // 画像ごとの手直しなので Settings には入れず、プリセットや共有リンクにも含めない。画像を開き直すと空に戻す。
+  // 操作のリストから最後を落とすだけでは Clear を取り消せないので、リスト全体を履歴に積む
+  const [editHistory, setEditHistory] = useState<History<BoxEdit[]>>(() => createHistory([]))
+  const edits = editHistory.present
   // 画像の上のフリックでパネルをスクロールしようとして箱を足してしまわないよう、編集はこのモードの間だけ受け付ける
   const [editing, setEditing] = useState(false)
   const [dragging, setDragging] = useState(false)
@@ -142,13 +153,18 @@ export default function App() {
       const { bitmap, preview } = picture
       const k = preview.width / bitmap.width
       const luminance = meanLuminance(preview, r.x * k, r.y * k, r.w * k, r.h * k)
-      setEdits((prev) => [...prev, { type: 'add', box: manualRegion(r.x, r.y, r.w, r.h, luminance) }])
+      const edit: BoxEdit = { type: 'add', box: manualRegion(r.x, r.y, r.w, r.h, luminance) }
+      setEditHistory((h) => commit(h, [...h.present, edit]))
     },
     [picture],
   )
-  const removeBox = useCallback((box: BlobRegion) => setEdits((prev) => [...prev, { type: 'remove', box }]), [])
-  const undoEdit = useCallback(() => setEdits((prev) => prev.slice(0, -1)), [])
-  const clearEdits = useCallback(() => setEdits([]), [])
+  const removeBox = useCallback(
+    (box: BlobRegion) => setEditHistory((h) => commit(h, [...h.present, { type: 'remove', box }])),
+    [],
+  )
+  const undoEdit = useCallback(() => setEditHistory(undo), [])
+  const redoEdit = useCallback(() => setEditHistory(redo), [])
+  const clearEdits = useCallback(() => setEditHistory((h) => commit(h, [])), [])
   const editMode = editing && image !== null
   const editor = useBoxEditor({ canvasRef, image, regions, enabled: editMode, onAdd: addBox, onRemove: removeBox })
 
@@ -176,25 +192,6 @@ export default function App() {
   const compare = useHoldCompare({ enabled: image !== null && !editMode, onShow: showOriginal })
 
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (isTyping(e)) return
-      const key = e.key.toLowerCase()
-      if (e.ctrlKey || e.metaKey || e.altKey) {
-        if (key === 'z' && !e.shiftKey && !e.altKey) {
-          e.preventDefault()
-          undoEdit()
-        }
-        return
-      }
-      // 画像が無いときに入ると、次に開いた画像がいきなり Edit モードで始まる
-      if (key === 'e' && !e.repeat && image) setEditing((v) => !v)
-      else if (key === 'escape') setEditing(false)
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [undoEdit, image])
-
-  useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas || !picture) return
     const { bitmap: image, preview } = picture
@@ -216,10 +213,49 @@ export default function App() {
     // fontReady は描画には使わないが、フォント読み込み後にラベルを描き直すために依存に入れる
   }, [picture, regions, settings, fontReady])
 
-  const handleSettingsChange = useCallback((next: Settings) => {
+  const handleSettingsChange = useCallback((next: Settings, last: boolean) => {
     setSettings(next)
     saveToStorage(STORAGE_KEY, next)
+    if (last) setSettingsHistory((h) => commit(h, next, sameSettings))
   }, [])
+
+  const moveSettings = useCallback(
+    (move: (h: History<Settings>) => History<Settings>) => {
+      const h = move(settingsHistory)
+      if (h === settingsHistory) return
+      setSettingsHistory(h)
+      setSettings(h.present)
+      saveToStorage(STORAGE_KEY, h.present)
+      paneRef.current?.apply(h.present)
+    },
+    [settingsHistory],
+  )
+  const undoSettings = useCallback(() => moveSettings(undo), [moveSettings])
+  const redoSettings = useCallback(() => moveSettings(redo), [moveSettings])
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isTyping(e)) return
+      const key = e.key.toLowerCase()
+      if (e.ctrlKey || e.metaKey || e.altKey) {
+        if (e.altKey) return
+        const isUndo = key === 'z' && !e.shiftKey
+        // Mac の Cmd+Y はブラウザの履歴を開くので、Y でのやり直しは Ctrl だけにする
+        const isRedo = (key === 'z' && e.shiftKey) || (key === 'y' && e.ctrlKey && !e.shiftKey)
+        if (!isUndo && !isRedo) return
+        e.preventDefault()
+        // Edit モードの間はパネルを隠しているので、見えている箱の手直しを動かす
+        if (editMode) (isUndo ? undoEdit : redoEdit)()
+        else (isUndo ? undoSettings : redoSettings)()
+        return
+      }
+      // 画像が無いときに入ると、次に開いた画像がいきなり Edit モードで始まる
+      if (key === 'e' && !e.repeat && image) setEditing((v) => !v)
+      else if (key === 'escape') setEditing(false)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [editMode, undoEdit, redoEdit, undoSettings, redoSettings, image])
 
   // 開いているタブに共有リンクを貼ったときは再読み込みされず hashchange だけが来るので、両方で読む
   useEffect(() => {
@@ -230,7 +266,7 @@ export default function App() {
       history.replaceState(null, '', location.pathname + location.search)
       // パネルは initial が変わると作り直されて、その値を表示する
       setInitialSettings(shared)
-      handleSettingsChange(shared)
+      handleSettingsChange(shared, true)
     }
     applyShareLink()
     window.addEventListener('hashchange', applyShareLink)
@@ -272,7 +308,7 @@ export default function App() {
       // 大きな画像の読み込み中に次の画像が選ばれたら、遅れて終わった古いほうは捨てる
       if (id !== loadIdRef.current) return closePicture({ bitmap, preview })
       setOriginalSize(original)
-      setEdits([])
+      setEditHistory(createHistory([]))
       setPicture((prev) => {
         closePicture(prev)
         return { bitmap, preview }
@@ -428,8 +464,11 @@ export default function App() {
               {statusMessages}
             </p>
             <div className="flex gap-2">
-              <button type="button" onClick={undoEdit} disabled={edits.length === 0} className={BAR_BUTTON}>
+              <button type="button" onClick={undoEdit} disabled={editHistory.past.length === 0} className={BAR_BUTTON}>
                 Undo
+              </button>
+              <button type="button" onClick={redoEdit} disabled={editHistory.future.length === 0} className={BAR_BUTTON}>
+                Redo
               </button>
               <button type="button" onClick={clearEdits} disabled={edits.length === 0} className={BAR_BUTTON}>
                 Clear
@@ -446,6 +485,7 @@ export default function App() {
         className={`min-h-0 flex-1 overflow-y-auto border-t border-neutral-800 md:landscape:w-80 md:landscape:flex-none md:landscape:border-t-0 md:landscape:border-l ${editMode ? 'hidden' : ''}`}
       >
         <ControlPane
+          ref={paneRef}
           initial={initialSettings}
           onChange={handleSettingsChange}
           initialExport={initialExport}
@@ -459,9 +499,17 @@ export default function App() {
           header={
             image && (
               <>
-                <button type="button" onClick={() => setEditing(true)} className="bf-hd_b">
-                  Edit
-                </button>
+                <div className="bf-hd_r">
+                  <button type="button" onClick={undoSettings} disabled={settingsHistory.past.length === 0} className="bf-hd_b">
+                    Undo
+                  </button>
+                  <button type="button" onClick={redoSettings} disabled={settingsHistory.future.length === 0} className="bf-hd_b">
+                    Redo
+                  </button>
+                  <button type="button" onClick={() => setEditing(true)} className="bf-hd_b">
+                    Edit
+                  </button>
+                </div>
                 {/* 書き出しも縮めた大きさになるので、縮めたときだけ知らせる */}
                 {originalSize && (
                   <span>
